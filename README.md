@@ -4,7 +4,7 @@ project: squash-arcade
 document_type: public_readme
 last_reviewed: 2026-10-16
 source_repository: https://github.com/rebots-online/squash-arcade
-source_branch: main
+licence: PROPRIETARY. Copyright (C)2026 Robin L. M. Cheung, MBA. All rights reserved. 
 architecture: DOCS/ARCHITECTURE.md
 execution_checklist: CHECKLIST.md
 status: source-reviewed; deployment-and-device-verification-pending
