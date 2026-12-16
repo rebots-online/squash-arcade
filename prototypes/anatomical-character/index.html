@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#101c23"><title>Squash Arcade | Likeness Studio</title>
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand"><span class="brandmark"><svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M5 27L27 5M10 30L30 10M6 12L20 26" stroke="currentColor" stroke-width="2.5"/><circle cx="6" cy="6" r="3" fill="currentColor"/></svg></span><div><strong>SQUASH ARCADE</strong><span>LIKENESS STUDIO</span></div></div>
+  <div class="topright"><span class="live-dot"></span><span id="modeLabel">LIVE PRACTICE</span><button id="reset" title="Reset the rally">Reset rally</button></div>
+</header>
+<main class="workspace">
+  <section class="court-col" aria-label="Squash practice area">
+    <div class="section-head"><div><h1>Character court</h1><p>Practice strokes, then watch the movement back.</p></div><div class="seg camera" aria-label="Camera view"><button data-camera="court" class="active">Court</button><button data-camera="stroke">Stroke</button><button data-camera="face">Face</button></div></div>
+    <div id="viewport" class="viewport">
+      <div class="score-strip"><div class="team red"><span class="team-mark"></span><div><b>PLAYER 1</b><small id="p1phase">READY</small></div></div><div class="rally"><small>RALLY HITS</small><strong id="hits">0</strong></div><div class="team blue"><span class="team-mark"></span><div><b>PLAYER 2</b><small id="p2phase">READY</small></div></div></div>
+      <div id="canvasMount"></div>
+      <div class="court-overlay"><div class="state-pill"><span class="live-dot" id="stateDot"></span><span id="courtStatus">Preparing court</span></div><button id="pause" class="overlay-button" aria-label="Pause practice">Ⅱ</button></div>
+      <div class="watermark">SQUASH · MOTION LAB</div>
+    </div>
+    <div id="motionRail" class="motion-rail" aria-label="Stroke sequence">
+      <span data-phase="idle">Ready</span><i></i><span data-phase="prepare">Racket up</span><i></i><span data-phase="swing">Plant &amp; strike</span><i></i><span data-phase="recover">Follow-through</span><i></i><span data-phase="return">T recovery</span>
+    </div>
+    <section class="capture">
+      <div class="capture-head"><h2>Capture &amp; replay</h2><span id="mediaStatus" role="status">Camera canvas only · local files</span></div>
+      <div class="actions"><button id="screenshot"><span class="glyph">▣</span> Screenshot</button><button id="record"><span class="record-dot"></span><span id="recordLabel">Record clip</span></button><button id="replay" class="primary"><span class="glyph">↶</span> Instant replay</button></div>
+      <div id="replayPanel" hidden>
+        <div class="replay-row"><button id="playReplay" aria-label="Pause replay">Ⅱ</button><input id="scrub" type="range" min="0" max="12" step=".033" value="0" aria-label="Replay position"><output id="replayTime">0.0s</output><select id="replaySpeed" aria-label="Replay playback speed"><option value=".25">¼ speed</option><option value=".5" selected>½ speed</option><option value="1">1× speed</option></select><button id="exitReplay">Return live</button></div>
+      </div>
+    </section>
+  </section>
+  <aside class="sidebar">
+    <section class="panel"><div class="panel-heading"><h2>Athlete identity</h2><span class="mini">LOCAL</span></div>
+      <div class="seg people"><button class="active" data-role="player"><span class="swatch red"></span> Player 1</button><button data-role="opponent"><span class="swatch blue"></span> Player 2</button></div>
+      <div class="photo-row"><div id="photoPreview" class="portrait"><svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="25" r="13" fill="currentColor"/><path d="M7 63c0-17 10-24 25-24s25 7 25 24" fill="currentColor"/></svg></div><div><strong>Face portrait</strong><p>Use a straight-on photo for a local projection.</p><label class="upload-button" for="photo">Choose photo</label><input type="file" id="photo" accept="image/png,image/jpeg,image/webp" hidden><button id="clearPhoto" class="link-button">Clear</button></div></div>
+      <div id="photoStatus" class="note" role="status">No photo selected</div>
+      <div class="field"><label for="faceScale">Face zoom</label><input id="faceScale" type="range" min="1" max="3" step=".01" value="1"></div>
+      <div class="field"><label for="faceX">Horizontal crop</label><input id="faceX" type="range" min="-1" max="1" step=".01" value="0"></div>
+      <div class="field"><label for="faceY">Vertical crop</label><input id="faceY" type="range" min="-1" max="1" step=".01" value="0"></div>
+      <div class="colors"><label>Skin<input id="skin" type="color" value="#c48a64"></label><label>Hair<input id="hair" type="color" value="#30241c"></label><label>Jersey<input id="jersey" type="color" value="#d53e48"></label><label>Shorts<input id="shorts" type="color" value="#25303b"></label></div>
+      <label class="field selectfield">Racket hand<select id="hand"><option value="right">Right handed</option><option value="left">Left handed</option></select></label>
+    </section>
+    <section class="panel practice"><div class="panel-heading"><h2>Practice controls</h2></div>
+      <label class="field selectfield">Stroke side<select id="side"><option value="auto">Automatic</option><option value="forehand">Forehand</option><option value="backhand">Backhand</option><option value="overhead">Overhead</option></select></label>
+      <label class="field selectfield">Shot<select id="shot"><option value="drive">Straight drive</option><option value="cross">Cross-court</option><option value="drop">Drop</option><option value="boast">Boast</option><option value="lob">Lob</option><option value="smash">Smash</option></select></label>
+      <label class="switch-row"><span><b>Auto rally</b><small>Let both athletes play</small></span><input type="checkbox" id="autoPlay" checked></label>
+      <label class="switch-row"><span><b>Auto T return</b><small>Recover with court clearance</small></span><input type="checkbox" id="autoT" checked></label>
+      <button id="strike" class="primary block">Request stroke</button>
+      <div class="manual"><span>Move selected athlete</span><div class="dpad"><button data-move="0,-1" aria-label="Move forward">↑</button><button data-move="-1,0" aria-label="Move left">←</button><button data-move="0,1" aria-label="Move back">↓</button><button data-move="1,0" aria-label="Move right">→</button></div><small>WASD / arrows · Space to strike</small></div>
+    </section>
+  </aside>
+</main>
+<footer>Practice prototype · Original Squash Arcade motion and ball physics · No full match scoring</footer>
+<script type="module" src="./main.js"></script>
+</body></html>

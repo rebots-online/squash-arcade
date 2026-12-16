@@ -222,19 +222,21 @@ Independent source/deterministic review accepted all six entities at d8ad00d aft
 
 ## CHAR-01 — Baseline and isolation
 - [X] Architect inspected actor, rig, motion, locomotion, physics, shot and replay files on baseline c4fe0756e; specified PRD, plan, architecture.
-- [ ] Coder: create independent prototype entry, package and source files under prototypes/anatomical-character. Import original source, no edits or deletions. Three 0.160.0. Accept: original blob hashes unchanged; no production root build needed.
+- [X] Coder: create independent prototype entry, package and source files under prototypes/anatomical-character. Import original source, no edits or deletions. Three 0.160.0. Accept: original blob hashes unchanged; no production root build needed.
 
 ## CHAR-02 — Connected anatomical visual rig
-- [ ] Coder: create human-proportioned pelvis/thorax/neck/head and connected two-segment arms/legs using the §6.2 pivot adapter. Pose from existing racket kinematics, StrokeMotion and RacketGrip; solve knee and elbow bend after anchors; head tracks ball, balance free arm, independent hip and chest. Forehand/backhand/overhead and left/right carry. Accept: visible connected limbs, early carry, lead plant, hip-to-torso rotation, follow-through; no body-vector writes by rig.
+- [X] Coder: create human-proportioned pelvis/thorax/neck/head and connected two-segment arms/legs using the §6.2 pivot adapter. Pose from existing racket kinematics, StrokeMotion and RacketGrip; solve knee and elbow bend after anchors; head tracks ball, balance free arm, independent hip and chest. Forehand/backhand/overhead and left/right carry. Accept: visible connected limbs, early carry, lead plant, hip-to-torso rotation, follow-through; no body-vector writes by rig.
 
 ## CHAR-03 — Live practice and recovery
-- [ ] Coder: implement fixed 120Hz practice runner using BallPhysics, StrokeMotion, ShotController and PlayerMovement; contact gate and state reset only when actual token/eligible ball; original predictive movement; role-offset T and yielding; selectable shots/hands, automatic rally/manual controls. Accept: real ball bounces, both actors move, actual strike/recover, auto-T toggle; scenario label honest, no full scoring/relay claim.
+- [X] Coder: implement fixed 120Hz practice runner using BallPhysics, StrokeMotion, ShotController and PlayerMovement; contact gate and state reset only when actual token/eligible ball; original predictive movement; role-offset T and yielding; selectable shots/hands, automatic rally/manual controls. Accept: real ball bounces, both actors move, actual strike/recover, auto-T toggle; scenario label honest, no full scoring/relay claim.
 
 ## CHAR-04 — Likeness provider
-- [ ] Coder: local upload for each player, head-face surface mapping and editable crop, skin/hair/kit controls, reset. Stable nodes or clear replay; dispose resources; head interface documented. Accept: user photo visibly changes selected on-court face, not other player; screenshot includes likeness; no network.
+- [X] Coder: local upload for each player, head-face surface mapping and editable crop, skin/hair/kit controls, reset. Stable nodes or clear replay; dispose resources; head interface documented. Accept: user photo visibly changes selected on-court face, not other player; screenshot includes likeness; no network.
 
 ## CHAR-05 — Actual media and instant replay
-- [ ] Coder: capture PNG; MediaRecorder capability/mime detection and real download; record replay too; bounded transform history, scrub/speed, freeze simulation, restore live transforms/ball; accessible status. Accept: real decodable downloads, replay works without ball resimulation; unsupported API explicitly reported. No stub flows.
+- [X] Coder: capture PNG; MediaRecorder capability/mime detection and real download; record replay too; bounded transform history, scrub/speed, freeze simulation, restore live transforms/ball; accessible status. Accept: real decodable downloads, replay works without ball resimulation; unsupported API explicitly reported. No stub flows.
 
 ## CHAR-06 — Integrator evidence and release
-- [ ] Integrator: verify source imports/hash preservation, run build/import checks and browser observations on wide/narrow view, both hands/sides, preparation/contact/recovery, photo and capture, replay exit. Record what actually ran and limitations. Deliver docs and standalone runnable archive; versioned artifact if bundled; commit/push only isolated branch. Never touch Unreal or deploy master. Mark implemented only with evidence, independent semantic validation separately.
+- [X] Integrator: verify source imports/hash preservation, run build/import checks and browser observations on wide/narrow view, both hands/sides, preparation/contact/recovery, photo and capture, replay exit. Record what actually ran and limitations. Deliver docs and standalone runnable archive; versioned artifact if bundled; commit/push only isolated branch. Never touch Unreal or deploy master. Mark implemented only with evidence, independent semantic validation separately.
+
+**Observed verification:** See DOCS/CHARACTER-PROTOTYPE-VERIFICATION.md. [X] = implemented with scoped evidence, not independent semantic acceptance. Extreme legacy anchor overreach, two baseline grip assertions, actual device/codec coverage and full production integration remain open.

@@ -1,0 +1,54 @@
+{
+  "repository": "rebots-online/squash-arcade",
+  "commit": "c4fe0756e0a3d1e649fd44069085eb5c2b4b9d93",
+  "files": {
+    "src/racket_kinematics.js": {
+      "git_blob": "bb168374859543261c8c350ec8d02c2f07073d79",
+      "sha256": "4945c73a0d25586f23e636fec63ac3789865c9a768c43c616f8c584bc5b61321"
+    },
+    "src/squash/BallPhysics.js": {
+      "git_blob": "9d43260f8d32ed3229f9f8592f8f62606b299168",
+      "sha256": "0b155f10b6b8c93058069cb01bd961bf7d5aa7bc1db2fc08441e19e636f69e5f"
+    },
+    "src/squash/CourtGeometry.js": {
+      "git_blob": "e3e257634d6aacf5043a3df5ec9b9c25c1e3a6d0",
+      "sha256": "847772944c852d705c013c5908b18b7e8e7da2518f0ae5b89b5e413f93ea1582"
+    },
+    "src/squash/NickCollisionModel.js": {
+      "git_blob": "457fbeee68732c1d9a9595121b02277d3ff7d207",
+      "sha256": "7e4a3bb0f9f44827d1654fd5c4f30cdfe62ad6eb019dce89e787c5be2e103285"
+    },
+    "src/squash/OpponentAI.js": {
+      "git_blob": "fe3d1a357d58494f6bf3ded34f9ba80d7f924d84",
+      "sha256": "cef459ddf0d62f9d2b7db237ad32c0c65b642d1ee764155447524ee984598c28"
+    },
+    "src/squash/PlayerMovement.js": {
+      "git_blob": "4571f94c6435242f4136aa72df24323b925f7575",
+      "sha256": "cddd9668e95f0d97a7901ae1fc434de156cdb53c569f5e10c3e737ae13c978d3"
+    },
+    "src/squash/RacketGrip.js": {
+      "git_blob": "7b38c5ed376731ea84a2d585639ae7800c09372e",
+      "sha256": "8dbd1583874e3877cef1ad4e911bbd46474668496b833599f300497036a5edc5"
+    },
+    "src/squash/ShotController.js": {
+      "git_blob": "b5d762c6f9778cc2462b72eba51c54cf561d3c6c",
+      "sha256": "629579280d47e95acd959f749de05e3a5f97f5a9ebef15de0497d130b1c16298"
+    },
+    "src/squash/ShotTrajectorySolver.js": {
+      "git_blob": "b18431f88a1c2050af3fcfaf54701fdff2d0bf82",
+      "sha256": "bb5014d99fe1f87abede926f2293a83d123619caa4ee57dedbd17492e7bf88a3"
+    },
+    "src/squash/StrokeMotion.js": {
+      "git_blob": "69582161032fd12bbc96dd3d34a1814fa403be8c",
+      "sha256": "2759cb3c01a2b4ade9bc53ca1c973cd8ccefefc9c6d0ee015f3f26085219c045"
+    },
+    "src/squash/TuningConfig.js": {
+      "git_blob": "fcd0ac5f0846f578a8965a11586b406bb916fe45",
+      "sha256": "64ce71297047173c7d98eca433caadba7f6fa35d0595bca7d627ce71ea0fe3d7"
+    },
+    "src/squash/VolleyPlanner.js": {
+      "git_blob": "1c2594b9e97b93e956503de5e48cfa09be7e7315",
+      "sha256": "06acafdd2becafe7dae4fcd742716609916f812436abd9fa837eda79d7776fb3"
+    }
+  }
+}

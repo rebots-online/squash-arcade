@@ -1,0 +1,1 @@
+{"name":"squash-arcade-likeness-studio","version":"0.1.0","private":true,"type":"module","scripts":{"dev":"vite --host 127.0.0.1 --port 5178 --strictPort","build":"vite build --outDir dist/0.1.0 --emptyOutDir","preview":"vite preview --outDir dist/0.1.0 --host 127.0.0.1 --port 5178"},"dependencies":{"three":"0.160.0"},"devDependencies":{"vite":"7.3.5"}}
