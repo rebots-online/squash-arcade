@@ -37,6 +37,12 @@ owns_modules:
   - "public/companion.html"
   - "vite.config.ts"
   - "scripts/download-assets.mjs"
+prototype_extension: "SQUASH-ARCADE-CHARACTER-001"
+prototype_baseline_commit: "c4fe0756e0a3d1e649fd44069085eb5c2b4b9d93"
+prototype_branch: "prototype/anatomical-character"
+prototype_plan: "DOCS/CHARACTER-PROTOTYPE-PLAN.md"
+prototype_prd: "DOCS/CHARACTER-PROTOTYPE-PRD.md"
+prototype_executor: "GLM-5.3+ non-reasoning deterministic executor"
 ---
 
 # ARGON SQUASH — AUTHORITATIVE ARCHITECTURE (`DOCS/ARCHITECTURE.md`)
@@ -452,3 +458,89 @@ DOCS/TEST_RUBRIC.md maps the six complete entities to behavior evidence. Each CH
 For follow-up work the operator explicitly directs no automated tests: do not add or run them. Diagnose the reported behaviour, inspect the affected runtime paths, observe focused examples in the running game, and build for deployment. Older test instructions in completed tasks are historical evidence only. Implementation [X], independent semantic review ✅, rendered observation and human feel evaluation remain distinct; never imply that browser observation proves every possible rally.
 
 Source and generated build are committed and pushed. Back up prior dist outside the public directory, build once for the release (version.txt and package version plus public/deployment.json sourceCommit/builtAt), deploy exactly that dist, and verify served bytes against hashes excluding CNAME. Inspect desktop and mobile-width public gameplay. Browser viewport evidence does not assert physical mobile/controller acceptance.
+
+
+## 6. Isolated anatomical character / likeness prototype (SQUASH-ARCADE-CHARACTER-001)
+
+**Status:** target isolated prototype; no change in the existing production runtime. Baseline:
+`c4fe0756e0a3d1e649fd44069085eb5c2b4b9d93`. Scope and acceptance:
+[CHARACTER-PROTOTYPE-PRD.md](CHARACTER-PROTOTYPE-PRD.md) and
+[CHARACTER-PROTOTYPE-PLAN.md](CHARACTER-PROTOTYPE-PLAN.md). Execution:
+root CHECKLIST.md CHAR-01…06. All new runtime modules live in
+`prototypes/anatomical-character/`. No changes to `src/`, existing game root,
+deployment, dist artifacts or separate `rebots-online/squash` Unreal rewrite.
+
+### 6.1 Authority and data flow
+```mermaid
+flowchart TD
+ Input[Lab input / practice receiver] --> Movement[PlayerMovement / VolleyPlanner]
+ Physics[BallPhysics 120 Hz] --> Motion[StrokeMotion.prepare/update]
+ Motion --> Shot[Contact token / ShotController]
+ Shot --> Physics
+ Movement --> Actor[Authoritative actor pos/vel]
+ Actor --> Pose[Baseline visual pose + RacketKinematics]
+ Motion --> Pose
+ Pose --> Legacy[StrokeMotion.applyPose + syncRacketGrip]
+ Legacy --> Anatomy[Human proportions / connected limb solves]
+ Portrait[Local profile / photo provider] --> Anatomy
+ Anatomy --> Render[Three.js court rendering]
+ Render --> Media[PNG / MediaRecorder]
+ Render --> Snapshots[Bounded transform history]
+ Snapshots --> Playback[Read-only replay renderer]
+```
+Use exact upstream modules: `StrokeMotion.js`, `PlayerMovement.js`,
+`BallPhysics.js`, `RacketGrip.js`, `racket_kinematics.js`,
+`ShotController.js` and dependencies. No alternate ball solver. Tick fixed
+at 1/120 s: advance ball/collisions; prepare/update committed strokes; apply
+valid shot via original shot execution; update receiver/hitter targets and
+step locomotion; pose visual nodes and racket. Frame rendering never
+advances game logic. Adjudication remains the production engine's domain;
+the lab is a practice rally runner with explicitly limited match behavior.
+
+### 6.2 Actor adapter & anatomy
+Actor contract: role (player/opponent), sideSign, handedness, root Group,
+model, parts, racketPivot/racketMesh, pos, vel, targetPos (world metres),
+maxSpeed, stridePhase, swingTimer, swingDuration, swingType, strokeMotion,
+racketKinematics. Root +Z is chest; yaw PI faces world −Z/front wall. rig
+has hipPivot, footLPivot/footRPivot and handLPivot/handRPivot, neck/head
+nodes. Legacy poses reset to baseline before applyPose (additive method).
+Root follows actor.pos; visible human height nominal ~1.75 m. Connected
+visible segments from shoulders→elbows→hands and hips→knees→ankles.
+Separate chest rotation lags/unwinds relative to pelvis; plausible joint
+bend plane selected using side and stance. Solve legs against the world
+plant targets and arms against final grip; never set actor.pos, velocity,
+ball, shot side or contact from mesh. Dominant grip uses original
+syncRacketGrip semantics. Head gaze, foot release and off-hand balance
+are visual only. Reuse geometry/materials; no geometry allocations per tick.
+
+### 6.3 Likeness provider
+Versioned profile per role; replaceable head/face provider with
+setPhoto(file/decoded local image), crop/scale/offset, reset/dispose,
+appearance values; stable head attachment and transform IDs. A front
+portrait is projected onto front face geometry and adjustable, not
+reconstruction. A future head provider may substitute a compatible mesh
+with a neck anchor +Y up/local +Z front while leaving physics and actor
+interface untouched. Maintain stable replay topology on photo edits or
+clear incompatible recording explicitly. Local-only default.
+
+### 6.4 Media & replay
+Screenshot captures current WebGL canvas through actual PNG export.
+Screencast uses captureStream + MediaRecorder, records live/replay
+rendering, detects MIME support, returns actual Blob, stops tracks and
+releases temporary URLs. Bounded history captures ordered visual node
+position/quaternion/scale and ball transform in game space; interpolation
+only for playback, input disabled or explicitly handled. Freeze live
+stepping during replay, snapshot live frame on entry, exact restoration
+on exit; no physics, random, rules or new frames during replay. Keep
+camera view controllable and exported captures coherent with displayed
+frame. Error or unavailable capability shown explicitly.
+
+### 6.5 Distribution & Promotion
+Independent entry and manifest with Three r160; no build or publication
+of current production root. Isolated branch only. Deliver source and
+runnable package with pinned original contract provenance; standalone
+ZIP may carry baseline dependency subset, verified byte-for-byte. Use
+versioned dist directory if building. No claims of full product parity:
+the original game stays authoritative until production actor parity
+matrix (input, scoring, lets, AI, serve, replay, shadows, shot families)
+has been independently reviewed. See project plan.

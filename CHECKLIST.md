@@ -1,3 +1,18 @@
+---
+doc_id: "SQUASH-ARCADE-CHECKLIST"
+prototype_extension: "SQUASH-ARCADE-CHARACTER-001"
+prototype_version: "0.1.0"
+prototype_baseline_commit: "c4fe0756e0a3d1e649fd44069085eb5c2b4b9d93"
+prototype_branch: "prototype/anatomical-character"
+architecture: "DOCS/ARCHITECTURE.md §6"
+prd: "DOCS/CHARACTER-PROTOTYPE-PRD.md"
+project_plan: "DOCS/CHARACTER-PROTOTYPE-PLAN.md"
+kstore_namespace: "mba.robin.squasharcade.character"
+kstore_schema_version: "1.3"
+target_execution_model: "GLM-5.3+ / Non-Reasoning Deterministic Executor"
+workflow: "architect -> checklist -> coder -> observed verification"
+updated_at: "2026-12-16"
+---
 # Squash Arcade — approved independent implementation checklist
 
 Architecture: DOCS/ARCHITECTURE.md v2.7.0. User approved initial implementation on 2026-10-21; later requests are identified per item. Initial baseline: GitHub 7b1df9b. Historical tasks and operator gates remain in DOCS/HISTORY/CHECKLIST-before-smart-volleys.md; no older pending roadmap is silently included.
@@ -204,3 +219,22 @@ Current operator override: no automated tests for follow-up work. TASK-40–45 t
 
 
 Independent source/deterministic review accepted all six entities at d8ad00d after follow-up repairs. Review evidence and the separate browser/deployment gates: DOCS/VERIFICATION/smart-volleys/RESULTS.md.
+
+## CHAR-01 — Baseline and isolation
+- [X] Architect inspected actor, rig, motion, locomotion, physics, shot and replay files on baseline c4fe0756e; specified PRD, plan, architecture.
+- [ ] Coder: create independent prototype entry, package and source files under prototypes/anatomical-character. Import original source, no edits or deletions. Three 0.160.0. Accept: original blob hashes unchanged; no production root build needed.
+
+## CHAR-02 — Connected anatomical visual rig
+- [ ] Coder: create human-proportioned pelvis/thorax/neck/head and connected two-segment arms/legs using the §6.2 pivot adapter. Pose from existing racket kinematics, StrokeMotion and RacketGrip; solve knee and elbow bend after anchors; head tracks ball, balance free arm, independent hip and chest. Forehand/backhand/overhead and left/right carry. Accept: visible connected limbs, early carry, lead plant, hip-to-torso rotation, follow-through; no body-vector writes by rig.
+
+## CHAR-03 — Live practice and recovery
+- [ ] Coder: implement fixed 120Hz practice runner using BallPhysics, StrokeMotion, ShotController and PlayerMovement; contact gate and state reset only when actual token/eligible ball; original predictive movement; role-offset T and yielding; selectable shots/hands, automatic rally/manual controls. Accept: real ball bounces, both actors move, actual strike/recover, auto-T toggle; scenario label honest, no full scoring/relay claim.
+
+## CHAR-04 — Likeness provider
+- [ ] Coder: local upload for each player, head-face surface mapping and editable crop, skin/hair/kit controls, reset. Stable nodes or clear replay; dispose resources; head interface documented. Accept: user photo visibly changes selected on-court face, not other player; screenshot includes likeness; no network.
+
+## CHAR-05 — Actual media and instant replay
+- [ ] Coder: capture PNG; MediaRecorder capability/mime detection and real download; record replay too; bounded transform history, scrub/speed, freeze simulation, restore live transforms/ball; accessible status. Accept: real decodable downloads, replay works without ball resimulation; unsupported API explicitly reported. No stub flows.
+
+## CHAR-06 — Integrator evidence and release
+- [ ] Integrator: verify source imports/hash preservation, run build/import checks and browser observations on wide/narrow view, both hands/sides, preparation/contact/recovery, photo and capture, replay exit. Record what actually ran and limitations. Deliver docs and standalone runnable archive; versioned artifact if bundled; commit/push only isolated branch. Never touch Unreal or deploy master. Mark implemented only with evidence, independent semantic validation separately.
