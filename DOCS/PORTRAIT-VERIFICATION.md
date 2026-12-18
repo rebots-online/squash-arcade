@@ -16,6 +16,6 @@ MediaPipe Tasks Vision 1.4.0 uses the [Apache license](THIRD-PARTY/MediaPipe-Apa
 
 The static PWA installed a versioned cache in Chromium. With networking disabled, a reload displayed the correct version and reconstructed the player head with the default face. The private preview entry point matched the archived build.
 
-Linux x86_64 DEB and RPM files were generated and inspected. The Debian package declares WebKitGTK 4.1 and GTK 3. Native windows and camera permissions were not tested. Tauri warned that it could not stamp the updater bundle marker. This build has no updater.
+Linux x86_64 DEB and RPM files were generated and inspected. The Debian package declares WebKitGTK 4.1 and GTK 3. The assembled AppImage rendered a live rally under Xvfb using the extraction option. See [assembly and smoke test](../dist/v1.12.02725/AppImage.md). Native camera and audio were not tested. Tauri warned that it could not stamp the updater bundle marker. This build has no updater.
 
 The Windows cross-build stopped before compilation because the MSVC Rust target is absent. Android initialization stopped because the Android SDK and NDK are absent. Older binaries from other branches do not include this character rewrite.
