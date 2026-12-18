@@ -455,3 +455,6 @@ Source and generated build are committed and pushed. Back up prior dist outside 
 
 ## Local portrait athletes
 From master c4fe075, preserve court, simulation, scoring, controls and networking. Independently replace the character subsystem from caller contracts only. No donor rig, prototype or legacy character assets. Setup portraits open an accessible camera or file dialog with framing, review, apply and reset. Only a session-local canvas crosses into the HUD and athlete rig. No transmission or storage. The 3D head fits facial landmarks locally, with sculpted projection when detection fails. Original articulated bodies and spectators replace model downloads. Preserve racket contact and replay state. Verify via browser on desktop and narrow screens.
+
+## Linux GPG runtime compatibility
+The original AppDir has libgcrypt.so.20 but delegates libgpg-error.so.0 to the host. The Debian 13 builder satisfies gpgrt_add_post_log_func and masks a failure on older distributions. Keep the two libraries together inside the AppDir, select the packaged pair before inherited library paths and verify resolution with an older host library first in the inherited search path. Preserve the installed system libraries. Build a fresh Linux release via build_all.sh and retain the earlier files.
