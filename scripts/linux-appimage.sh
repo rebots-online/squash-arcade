@@ -39,10 +39,10 @@ test -x "$lib/x86_64-linux-gnu/webkit2gtk-4.1/WebKitWebProcess"
 install -m 755 "$release/squash-arcade" "$app/usr/bin/squash-arcade"
 cmp "$release/squash-arcade" "$app/usr/bin/squash-arcade"
 for size in 32x32 128x128 256x256@2; do
-  icon=${size/256x256@2/128x128@2}
+  icon=${size/256x256@2/128x128@2x}
   install -Dm644 "src-tauri/icons/$icon.png" "$app/usr/share/icons/hicolor/$size/apps/squash-arcade.png"
 done
-install -m644 src-tauri/icons/128x128@2.png "$app/Squash Arcade.png"
+install -m644 src-tauri/icons/128x128@2x.png "$app/Squash Arcade.png"
 desktop="$app/usr/share/applications/Squash Arcade.desktop"
 sed -i '/^X-AppImage-Version=/d' "$desktop"
 printf 'X-AppImage-Version=%s\n' "$v" >> "$desktop"
