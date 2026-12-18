@@ -11,3 +11,11 @@ The web ZIP under dist was tested against a local static server in Chromium. The
 ## Components
 
 MediaPipe Tasks Vision 1.4.0 uses the [Apache license](THIRD-PARTY/MediaPipe-Apache-2.0.txt). See the [Face Landmarker documentation](https://ai.google.dev/edge/mediapipe/solutions/vision/face_landmarker). The local face_landmarker.task SHA-256 is 64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff. Three.js uses the [MIT license](THIRD-PARTY/Three-MIT.txt).
+
+## Release checks
+
+The static PWA installed a versioned cache in Chromium. With networking disabled, a reload displayed the correct version and reconstructed the player head with the default face. The private preview entry point matched the archived build.
+
+Linux x86_64 DEB and RPM files were generated and inspected. The Debian package declares WebKitGTK 4.1 and GTK 3. Native windows and camera permissions were not tested. Tauri warned that it could not stamp the updater bundle marker. This build has no updater.
+
+The Windows cross-build stopped before compilation because the MSVC Rust target is absent. Android initialization stopped because the Android SDK and NDK are absent. Older binaries from other branches do not include this character rewrite.

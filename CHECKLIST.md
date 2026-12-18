@@ -209,5 +209,7 @@ Independent source/deterministic review accepted all six entities at d8ad00d aft
 - [x] New articulated athletes and crowd integrated into engine.
 - [x] Local camera, file, framing and HUD.
 - [x] Local fitted face geometry and fallback.
-- [ ] Versioned web, PWA and native build automation.
+- [x] Versioned web, PWA and native build automation.
 - [x] Browser match and privacy checks.
+
+Package validation is separate from build automation. See [portrait verification](DOCS/PORTRAIT-VERIFICATION.md).
