@@ -25,3 +25,5 @@ The ARM64 APK and AAB completed through `./build_all.sh android --resume` with t
 ### Linux compatibility regression
 
 On x86_64, v1.12.02725 extracted with the Debian 12 libgpg-error 1.46 directory first in LD_LIBRARY_PATH and LD_BIND_NOW=1 failed before the window opened. Its bundled libgcrypt.so.20 required gpgrt_add_post_log_func@GPG_ERROR_1.0 and the host library lacked that symbol. The regression test must open the game with that same older library directory in the environment and no preload or system updates.
+
+[v1.13.02728 Linux test results and download instructions](../dist/v1.13.02728/AppImage.md) include the host libraries used for the before/after comparison. A Chromium download from the local download page yielded 134,625,784 bytes and matched the release SHA-256. The Linux build resumed at AppImage packaging after a generated icon filename correction in aae41aa.
