@@ -129,8 +129,14 @@ linux_build() {
   for ext in deb rpm AppImage; do
     format=$(printf '%s' "$ext" | tr '[:upper:]' '[:lower:]')
     local -a bundle=(tauri_cli bundle --ci --config "$config" --bundles "$format")
-    if [[ $ext == AppImage && -n ${SYSROOT:-} && -f scripts/linux-appimage.sh ]]; then
-      bundle=(bash scripts/linux-appimage.sh)
+    if [[ $ext == AppImage && $(uname -m) == x86_64 ]]; then
+      if bash scripts/linux-appimage.sh; then
+        scripts/appimage-parts.sh
+      else
+        echo 'Failed Linux AppImage packaging' >&2
+        failed=1
+      fi
+      continue
     fi
     if "${bundle[@]}"; then
       candidate=$(find "${CARGO_TARGET_DIR:-src-tauri/target}/release/bundle" -name "*.$ext" -type f -printf '%T@ %p\n' | sort -nr | sed -n '1s/^[^ ]* //p')
