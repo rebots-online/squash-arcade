@@ -14,3 +14,6 @@ package-lock.json
 .codegraph/
 .playwright-mcp/
 STAGING_*/
+
+# Full AppImage is reconstructed from versioned parts on checkout.
+/dist/**/*.AppImage
