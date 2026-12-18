@@ -36,6 +36,11 @@ let script = original.replace(/^ +jniLibs\.keepDebugSymbols\.add\(.*\)\n/gm, '')
 if (!script.includes('ndkPath =')) {
   script = script.replace('android {', 'android {\n    ndkPath = System.getenv("NDK_HOME")');
 }
+const revision = fs.readFileSync(process.env.NDK_HOME+'/source.properties', 'utf8')
+  .match(/^Pkg\.Revision\s*=\s*([0-9.]+)/m)?.[1];
+if (!revision) throw new Error('NDK revision unavailable');
+script = script.replace(/^    ndkVersion = ".*"\n/m, '')
+  .replace('android {', 'android {\n    ndkVersion = "'+revision+'"');
 if (script !== original) fs.writeFileSync(gradle, script);
 JS
 rustup target add aarch64-linux-android
@@ -61,3 +66,4 @@ for file in "$apk" "$aab" "$symbols"; do
   ln -sfn "$v/${file##*/}" "dist/${file##*/}"
   test -s "dist/${file##*/}"
 done
+scripts/android-verify.sh
