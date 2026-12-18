@@ -1,3 +1,4 @@
+import { placeRacketHand } from './RacketGrip.js';
 import * as THREE from 'three';
 import { COURT_SPECS } from './CourtGeometry.js';
 import { getRacketRimWorldPoints } from '../racket_kinematics.js';
@@ -239,6 +240,7 @@ export class StrokeMotion {
       const pivotWorld = actor.racketPivot.getWorldPosition(new THREE.Vector3());
       plantPivot(actor.racketPivot, pivotWorld.addScaledVector(delta, weight));
     }
+    placeRacketHand(actor);
     actor.root.updateMatrixWorld(true);
     return true;
   }
