@@ -4,6 +4,7 @@
   "version": "1.12.02725",
   "type": "module",
   "scripts": {
+    "tauri": "npm exec -y --package=@tauri-apps/cli@2.13.1 -- tauri",
     "dev": "vite --port=3000 --host=0.0.0.0",
     "build": "node scripts/stamp-build.mjs && node scripts/download-assets.mjs && vite build",
     "lint": "tsc --noEmit && node scripts/lint-js.mjs",
