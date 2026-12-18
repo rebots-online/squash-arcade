@@ -7,11 +7,8 @@ const ASSETS_TO_DOWNLOAD = [
   // 3D Models (.glb)
   'models/stadium_court.glb',
   'models/tennis_net.glb',
-  'models/mii_player.glb',
-  'models/mii_opponent.glb',
   'models/tennis_racket.glb',
   'models/tennis_ball.glb',
-  'models/mii_crowd.glb',
   // MediaPipe Hands binary/model assets
   'mediapipe/hands/hands.binarypb',
   'mediapipe/hands/hands_solution_packed_assets.data',

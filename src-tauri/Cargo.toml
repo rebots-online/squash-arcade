@@ -1,0 +1,22 @@
+[package]
+version = "1.12.2725"
+name = "squash-arcade"
+edition = "2021"
+authors = ["Robin L. M. Cheung, MBA"]
+description = "Squash Arcade with local portrait athletes"
+publish = false
+build = "build.rs"
+
+[lib]
+name = "squash_arcade_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+
+[profile.release]
+debug = "line-tables-only"
+strip = false

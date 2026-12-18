@@ -5,23 +5,28 @@ const free = new Vector3();
 const rotation = new Quaternion();
 const parentRotation = new Quaternion();
 
-/** Final presentation owner: stroke side never chooses which hand holds the racket. */
-export function syncRacketGrip(actor, dt) {
-  const rig = actor.rig;
-  if (!rig || !actor.racketPivot || !actor.racketKinematics) return;
-  const left = actor.handedness === 'left';
-  const dominant = left ? rig.handLPivot : rig.handRPivot;
-  const balancing = left ? rig.handRPivot : rig.handLPivot;
-  if (!dominant?.parent || !balancing?.parent) return;
-  actor.root.updateMatrixWorld(true);
+/** Also used when computing a stroke pose outside the full render loop. */
+export function placeRacketHand(actor) {
+  const dominant = actor.handedness === 'left' ? actor.rig?.handLPivot : actor.rig?.handRPivot;
+  if (!dominant?.parent || !actor.racketPivot) return;
   const handle = actor.racketMesh || actor.racketPivot;
-  grip.set(0, 0.08, 0);
+  grip.set(0, actor.racketMesh ? 0.08 : 0.085, 0);
   handle.localToWorld(grip);
   dominant.position.copy(dominant.parent.worldToLocal(grip));
   handle.getWorldQuaternion(rotation);
   dominant.parent.getWorldQuaternion(parentRotation);
   dominant.quaternion.copy(parentRotation.invert().multiply(rotation));
+}
 
+/** Final presentation owner: stroke side never chooses which hand holds the racket. */
+export function syncRacketGrip(actor, dt) {
+  const rig = actor.rig;
+  if (!rig || !actor.racketPivot || !actor.racketKinematics) return;
+  const left = actor.handedness === 'left';
+  const balancing = left ? rig.handRPivot : rig.handLPivot;
+  placeRacketHand(actor);
+  if (!balancing?.parent) return;
+  actor.root.updateMatrixWorld(true);
   const k = actor.racketKinematics;
   const side = actor.strokeMotion?.phase !== 'idle'
     ? actor.strokeMotion?.side : k.swingActive ? k.swingSide : k.anticipationSide;

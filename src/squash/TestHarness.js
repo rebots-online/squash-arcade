@@ -378,7 +378,7 @@ export class TestHarness {
       targetPos: new THREE.Vector3(1.4, 0, 1.8),
       maxSpeed: 7.1,
       swingCooldown: 0,
-      root: { position: new THREE.Vector3(), rotation: { y: 0 } }
+      root: new THREE.Group()
     };
     const p2Actor = {
       role: 'opponent',
@@ -387,7 +387,7 @@ export class TestHarness {
       targetPos: new THREE.Vector3(-1.1, 0, 1.2),
       maxSpeed: 7.1,
       swingCooldown: 0,
-      root: { position: new THREE.Vector3(), rotation: { y: 0 } }
+      root: new THREE.Group()
     };
     const simBall = {
       pos: new THREE.Vector3(1.35, 0.92, -0.5),

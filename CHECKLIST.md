@@ -204,3 +204,17 @@ Current operator override: no automated tests for follow-up work. TASK-40–45 t
 
 
 Independent source/deterministic review accepted all six entities at d8ad00d after follow-up repairs. Review evidence and the separate browser/deployment gates: DOCS/VERIFICATION/smart-volleys/RESULTS.md.
+
+## Local portrait athletes
+- [x] New articulated athletes and crowd integrated into engine.
+- [x] Local camera, file, framing and HUD.
+- [x] Local fitted face geometry and fallback.
+- [x] Versioned web, PWA and native build automation.
+- [x] Browser match and privacy checks.
+
+Package validation is separate from build automation. See [portrait verification](DOCS/PORTRAIT-VERIFICATION.md).
+
+## Linux AppImage compatibility
+- [ ] Reproduce the GPG_ERROR_1.0 lookup failure with a prior libgpg-error.
+- [ ] Package matching libraries and verify the new image with the old host environment.
+- [ ] Verify full download and publish version-specific launch instructions.

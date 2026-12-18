@@ -13,7 +13,7 @@
 import { BiomechStrokeClassifier, STROKE_SIDES } from './squash/BiomechStrokeClassifier.js';
 
 // Surge serves static files; opt in only when a same-origin relay is deployed.
-export const RELAY_ENABLED = import.meta.env.DEV || import.meta.env.VITE_RELAY_ENABLED === 'true';
+export const RELAY_ENABLED = import.meta.env?.DEV || import.meta.env?.VITE_RELAY_ENABLED === 'true';
 
 export class MotionController {
   constructor(options = {}) {
