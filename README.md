@@ -22,3 +22,18 @@ Extract the web ZIP from the version directory under dist. In the extracted fold
 ## Develop
 
 Use Node 24 and npm. Run `npm install`, then `npm run dev`. Check with `npm run lint` and `node --test tests/*.test.mjs`. Run `./build_all.sh web` for the stamped web folder and ZIP. Run `./build_all.sh` for native targets with Tauri 2, Rust, platform toolchains and signing configuration available. Verify individual outputs before distributing them. The original package deploy command targets the upstream site and should not be used for this edition.
+
+## Build and recover a release
+
+Use `./build_all.sh` from the repository root. It stamps the version once, builds the web app first, then invokes the native stages. Use `./build_all.sh all --check` to check the toolchains without starting a new release. These checks establish tool availability only. A successful package build also depends on the platform SDKs, local signing configuration and dependencies.
+
+To finish a partially built release in the same checkout, use the following commands. Each retry verifies the existing web and native inputs before packaging. The existing web distribution, generated Tauri configuration, icons and initialized Android project must still be present.
+
+```sh
+./build_all.sh windows --resume
+./build_all.sh android --resume
+```
+
+For a fresh checkout, run the full build. A shared SDK installation can be selected with `SQUASH_TOOLS`. The managed workspace keeps the compilers and SDKs outside the repository. Keep Android signing material outside the project as well. The Android signer reads the local organization signing configuration after Gradle finishes. Neither target requires publishing to an app store.
+
+Find the current artifacts via the stamped links under `dist/`. The corresponding version directory contains the files themselves.
