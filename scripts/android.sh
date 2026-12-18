@@ -27,7 +27,16 @@ for (const tag of [
 ]) {
   if (!xml.includes(tag.split(' android:required')[0])) xml = xml.replace('<application', tag+'\n    <application');
 }
-fs.writeFileSync(path, xml);
+if (xml !== fs.readFileSync(path, 'utf8')) fs.writeFileSync(path, xml);
+// AGP needs the same NDK as Rust to strip the packaged library. The template's
+// global keepDebugSymbols patterns can leak into release builds under AGP 9.
+const gradle = 'src-tauri/gen/android/app/build.gradle.kts';
+const original = fs.readFileSync(gradle, 'utf8');
+let script = original.replace(/^ +jniLibs\.keepDebugSymbols\.add\(.*\)\n/gm, '');
+if (!script.includes('ndkPath =')) {
+  script = script.replace('android {', 'android {\n    ndkPath = System.getenv("NDK_HOME")');
+}
+if (script !== original) fs.writeFileSync(gradle, script);
 JS
 rustup target add aarch64-linux-android
 tauri_cli android build --target aarch64 --apk --aab --ci --config "$config"
