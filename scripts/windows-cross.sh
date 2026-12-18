@@ -29,7 +29,7 @@ cp "$installer" "$out/$base-setup.exe"
 for file in "$base.exe" "$base-setup.exe"; do
   test -s "$out/$file"
   for payload in squash-arcade.exe WebView2Loader.dll; do
-    "$archive_tool" x -so -r "$out/$file" "$payload" | cmp - "$release/$payload"
+    "$archive_tool" x -so -r "$out/$file" "$payload" | node scripts/windows-verify.mjs "$release/$payload" "$file"
   done
   echo "$file verified against the game executable and WebView2 loader"
   ln -sfn "$v/$file" "dist/$file"
