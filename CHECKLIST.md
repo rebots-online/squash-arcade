@@ -210,4 +210,4 @@ Independent source/deterministic review accepted all six entities at d8ad00d aft
 - [x] Local camera, file, framing and HUD.
 - [x] Local fitted face geometry and fallback.
 - [ ] Versioned web, PWA and native build automation.
-- [ ] Browser match and privacy checks.
+- [x] Browser match and privacy checks.
