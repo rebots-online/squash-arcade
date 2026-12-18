@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Copyright (C)2026 Robin L. M. Cheung, MBA. All rights reserved.
-# Build the existing stamped release for ARM64 Android. Preview key stays outside the repo.
+# Build the existing stamped release for ARM64 Android. Signing keys stay outside the repo.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 v=v$(cat version.txt)
@@ -32,13 +32,10 @@ JS
 rustup target add aarch64-linux-android
 tauri_cli android build --target aarch64 --apk --aab --ci --config "$config"
 
-# Sign only the installable preview. The unsigned AAB needs the publisher's upload key.
 tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
-key="${ANDROID_USER_HOME:-$HOME/.android}/squash-preview.keystore"
-if [[ ! -e $key ]]; then
-  mkdir -p "$(dirname "$key")"
-  (umask 077; keytool -genkeypair -keystore "$key" -alias preview -keyalg RSA -keysize 2048 \
-    -validity 3650 -storepass android -keypass android -dname "CN=Squash Arcade Preview")
+signing="${ANDROID_SIGNING_DIR:-${ADMIN_MANUAL_HOME:-$HOME/Admin-Manual}/CREDENTIALS/PlayStore}"
+if [[ -z ${ANDROID_SIGNING_DIR:-} && -z ${ADMIN_MANUAL_HOME:-} && ! -d $signing && -d /workspace/Admin-Manual/CREDENTIALS/PlayStore ]]; then
+  signing=/workspace/Admin-Manual/CREDENTIALS/PlayStore
 fi
 apk="$out/$name-android.apk"
 aab="$out/$name-android.aab"
@@ -47,10 +44,7 @@ shopt -s nullglob
 apks=("$app"/build/outputs/apk/universal/release/*release-unsigned.apk)
 bundles=("$app"/build/outputs/bundle/universalRelease/*release.aab)
 [[ ${#apks[@]} == 1 && ${#bundles[@]} == 1 ]]
-"$tools/apksigner" sign --ks "$key" --ks-key-alias preview --ks-pass pass:android \
-  --v4-signing-enabled false --out "$apk" "${apks[0]}"
-"$tools/apksigner" verify "$apk"
-cp "${bundles[0]}" "$aab"
+node scripts/android-sign.mjs "$signing" "$tools" "${apks[0]}" "${bundles[0]}" "$apk" "$aab"
 unzip -tq "$aab"
 (cd "$app/src/main/jniLibs" && zip -q "$symbols" arm64-v8a/libsquash_arcade_lib.so)
 unzip -tq "$symbols"
