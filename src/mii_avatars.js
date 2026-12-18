@@ -1,6 +1,5 @@
 // Compatibility entry points for the existing HTML and HUD.
 import { setPortrait, subscribePortrait } from './portraits.js';
-import './portraits.css';
 
 const icons = {
   p1: ['setup-mii-player', 'mii-icon-player', 'plate-mii-player', 'victory-mii-icon', 'face-p1'],
@@ -41,6 +40,7 @@ export function renderAllHudMiiAvatars() {
   const card = document.querySelector('#title-modal .wii-logo-header');
   if (!card || mounted) return;
   mounted = true;
+  void import('./portraits.css');
   const row = document.createElement('div');
   row.className = 'portrait-row';
   card.after(row);
