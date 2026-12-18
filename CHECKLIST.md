@@ -215,6 +215,6 @@ Independent source/deterministic review accepted all six entities at d8ad00d aft
 Package validation is separate from build automation. See [portrait verification](DOCS/PORTRAIT-VERIFICATION.md).
 
 ## Linux AppImage compatibility
-- [ ] Reproduce the GPG_ERROR_1.0 lookup failure with a prior libgpg-error.
+- [x] Reproduce the GPG_ERROR_1.0 lookup failure with a prior libgpg-error.
 - [ ] Package matching libraries and verify the new image with the old host environment.
 - [ ] Verify full download and publish version-specific launch instructions.
