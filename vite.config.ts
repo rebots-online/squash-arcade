@@ -365,13 +365,29 @@ function argonSquashRelayPlugin() {
 }
 
 export default defineConfig(() => {
+  const version = fs.readFileSync('version.txt', 'utf8').trim();
+  const outDir = `dist/v${version}/squash-arcade-v${version}-web`;
   return {
     server: {
       port: 3000,
       host: '0.0.0.0',
       hmr: process.env.DISABLE_HMR !== 'true'
     },
-    plugins: [react(), argonSquashRelayPlugin()],
+    build: { outDir },
+    plugins: [react(), argonSquashRelayPlugin(), {
+      name: 'squash-offline',
+      transformIndexHtml(html) {
+        return html.replace('__COURT_VERSION__', version);
+      },
+      writeBundle() {
+        const files = fs.readdirSync(outDir, {recursive: true, encoding: 'utf8'})
+          .filter(file => fs.statSync(path.join(outDir, file)).isFile() && file !== 'sw.js')
+          .map(file => '/' + file.split(path.sep).join('/'));
+        const worker = fs.readFileSync('scripts/offline-worker.js', 'utf8');
+        fs.writeFileSync(path.join(outDir, 'sw.js'),
+          `const cacheName = 'squash-portrait-${version}', files = ${JSON.stringify(files)};\n` + worker);
+      }
+    }],
     resolve: {
       alias: {
         '../assets/vendor/GLTFLoader.js': 'three/examples/jsm/loaders/GLTFLoader.js',

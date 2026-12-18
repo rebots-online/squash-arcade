@@ -3,10 +3,13 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <meta name="description" content="3D arcade squash game with realistic physics and support for all shot types from back wall boasts to the volley drop. Swing forearm rotation development and racket head cut angle, frantic racket kinematics, expressive Mii characters, webcam &amp; phone motion controls, and Lyria 3 audio. Even use pose estimation to 'play' against your opponents with the front cam or output to the big screen and use a back cam!" />
-  <meta property="og:title" content="Remix: Argon Squash" />
-  <meta property="og:description" content="3D arcade squash game with realistic physics and support for all shot types from back wall boasts to the volley drop. Swing forearm rotation development and racket head cut angle, frantic racket kinematics, expressive Mii characters, webcam &amp; phone motion controls, and Lyria 3 audio." />
-  <title>Remix: Argon Squash</title>
+  <meta name="description" content="3D arcade squash game with realistic physics and support for all shot types from back wall boasts to the volley drop. Swing forearm rotation development and racket head cut angle, frantic racket kinematics, custom photo avatars, webcam &amp; phone motion controls, and Lyria 3 audio. Even use pose estimation to 'play' against your opponents with the front cam or output to the big screen and use a back cam!" />
+  <meta property="og:title" content="Squash Arcade" />
+  <meta property="og:description" content="3D arcade squash game with realistic physics and support for all shot types from back wall boasts to the volley drop. Swing forearm rotation development and racket head cut angle, frantic racket kinematics, custom photo avatars, webcam &amp; phone motion controls, and Lyria 3 audio." />
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="theme-color" content="#082842">
+  <link rel="apple-touch-icon" href="/icon-192.png">
+  <title>Squash Arcade</title>
   <script>
     (function () {
       const params = new URLSearchParams(window.location.search);
@@ -24,6 +27,11 @@
   <link rel="stylesheet" href="./arcade-briefing.css" />
 </head>
 <body>
+  <div id="court-splash" role="status" style="position:fixed;inset:0;z-index:10001;background:#082842;color:#fff;display:grid;place-content:center;justify-items:center;gap:12px;font:600 18px system-ui">
+    <img src="/icon-192.png" width="96" height="96" alt="">
+    Opening the court…
+    <small>v__COURT_VERSION__</small>
+  </div>
   <div id="root" class="hidden" aria-hidden="true"></div>
   <div id="canvas-container" aria-label="Argon Squash 3D Glass Show-Court Viewport">
     <canvas id="game-canvas"></canvas>
@@ -153,7 +161,7 @@
         </div>
         <div class="rs-note">
           <b>YOU DON'T RUN — YOU PICK SHOTS.</b><br />
-          Your Mii chases the ball &amp; recovers to the T on its own. Your only job: choose the shot — <kbd>1</kbd>–<kbd>5</kbd>, click, or <kbd>Space</kbd>.<br />
+          Your athlete chases the ball &amp; recovers to the T on its own. Your only job: choose the shot — <kbd>1</kbd>–<kbd>5</kbd>, click, or <kbd>Space</kbd>.<br />
           <small>(<kbd>WASD</kbd> footwork exists for advanced play — ignore it for now.)</small>
         </div>
       </div>
@@ -417,7 +425,7 @@
         </div>
         <div class="setup-step-body">
           <div class="wii-green-btn-row" style="grid-template-columns: repeat(2, 1fr);">
-            <button type="button" id="btn-setup-auto-t" class="wii-green-choice selected" title="DEFAULT &amp; RECOMMENDED: Your Mii moves to the ball &amp; recovers to the T automatically — you only pick the shot and its timing. OFF = manual WASD footwork (advanced).">
+            <button type="button" id="btn-setup-auto-t" class="wii-green-choice selected" title="DEFAULT &amp; RECOMMENDED: Your athlete moves to the ball &amp; recovers to the T automatically — you only pick the shot and its timing. OFF = manual WASD footwork (advanced).">
               <span class="choice-main" id="setup-auto-t-text">Shot-Select Mode: ON (we move you)</span>
             </button>
             <button type="button" id="btn-setup-ref-voice" class="wii-green-choice selected" title="Toggle Deep Male Referee Voice calling out 'Down! Handout, five-four', 'Not Up!', etc.">
@@ -471,7 +479,7 @@
           <h3>1. Do I Have to Move My Player?</h3>
           <p><strong>No — and that's the point.</strong> Squash's appeal is shot selection &amp; timing, not keyboard gymnastics. The default is <strong>Shot-Select Mode</strong> (toggle with <kbd>G</kbd> or the top-left pill):</p>
           <ul>
-            <li><strong>SHOT-SELECT MODE (Default — everyone starts here):</strong> You never run. Your Mii automatically moves to intercept the ball (including stepping into the back pocket to let deep drives come <em>off the back glass wall</em>) and recovers to the <strong>T-Position</strong> after each shot. Your entire job is choosing the shot and its timing.</li>
+            <li><strong>SHOT-SELECT MODE (Default — everyone starts here):</strong> You never run. Your athlete automatically moves to intercept the ball (including stepping into the back pocket to let deep drives come <em>off the back glass wall</em>) and recovers to the <strong>T-Position</strong> after each shot. Your entire job is choosing the shot and its timing.</li>
             <li><strong>MANUAL FOOTWORK (Advanced):</strong> Turn it off to control every step yourself with <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or <kbd>Arrow Keys</kbd> (or Webcam Body Lunges) — adding footwork on top of shot selection is a steep curve, so come here once the shots feel natural.</li>
             <li><strong>AI vs AI Spectator Nudges:</strong> While watching AI vs AI, pressing <kbd>1</kbd>–<kbd>5</kbd> or <kbd>WASD</kbd>/<kbd>Arrows</kbd> nudges the next shot or footwork step without turning off autonomous AI play!</li>
           </ul>

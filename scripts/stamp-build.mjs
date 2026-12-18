@@ -32,7 +32,7 @@ const sourceCommit = execFileSync('git', ['rev-parse', 'HEAD'], {
   encoding: 'utf8'
 }).trim();
 const buildTime = new Date();
-const build = String(Math.floor(buildTime.getTime() / 60000) % 100000).padStart(5, '0');
+const build = String(Math.floor(buildTime.getTime() / 1000) % 10000).padStart(5, '0');
 const version = `${major}.${minor + 1}.${build}`;
 const builtAt = buildTime.toISOString();
 packageInfo.version = version;
