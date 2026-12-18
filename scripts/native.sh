@@ -47,6 +47,13 @@ windows_build() {
   esac
   publish_artifact "$release/squash-arcade.exe" windows.exe
   publish_artifact "$(find "$release/bundle/nsis" -name '*setup.exe' |head -1)" windows-setup.exe
+  case "$(uname -s)" in
+    MINGW*|MSYS*|CYGWIN*)
+      node scripts/store-package.mjs "$release/squash-arcade.exe" "$out/$name-windows.msix"
+      test -s "$out/$name-windows.msix"
+      ln -sfn "$v/$name-windows.msix" "dist/$name-windows.msix"
+      ;;
+  esac
 }
 android_build() {
   local app=src-tauri/gen/android/app
