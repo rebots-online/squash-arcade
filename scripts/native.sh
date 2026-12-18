@@ -91,7 +91,14 @@ fs.writeFileSync(cargo, manifest.replace('[package]', '[package]\nversion = "'+s
 fs.writeFileSync('src-tauri/release.json', JSON.stringify({
   version: semver,
   build: {frontendDist: '../dist/v'+version+'/squash-arcade-v'+version+'-web'},
-  bundle: {android:{versionCode:major*100000+minor}}
+  // Tauri derives deb and RPM Version from SemVer, which rejects leading
+  // zeroes. Install the unmodified stamp with each package's documentation.
+  bundle: {
+    android:{versionCode:major*100000+minor},
+    linux: Object.fromEntries(['deb','rpm'].map(format => [format, {
+      files: {'/usr/share/doc/squash-arcade/version.txt': fs.realpathSync('version.txt')}
+    }]))
+  }
 }));
 JS
 fi

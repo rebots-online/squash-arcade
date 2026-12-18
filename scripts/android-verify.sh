@@ -9,10 +9,14 @@ readelf=$(find "$NDK_HOME/toolchains/llvm/prebuilt" -name llvm-readelf -print -q
 "$tools/zipalign" -c -P 16 4 "$prefix.apk"
 "$tools/apksigner" verify "$prefix.apk"
 "$JAVA_HOME/bin/jarsigner" -J-Duser.language=en -verify "$prefix.aab" | grep 'jar verified.'
-"$tools/aapt" dump badging "$prefix.apk" | awk '
-  /^package:/ { print; app = /mba[.]robin[.]squashportrait/ }
+"$tools/aapt" dump badging "$prefix.apk" | awk -v expected="${1:-}" '
+  /^package:/ {
+    print
+    app = /mba[.]robin[.]squashportrait/
+    version = (!expected || index($0, "versionName=\047" expected "\047"))
+  }
   /android.permission.CAMERA/ { camera = 1 }
-  END { exit !(app && camera) }'
+  END { exit !(app && camera && version) }'
 lib=arm64-v8a/libsquash_arcade_lib.so
 check_lib() {
   set -e
