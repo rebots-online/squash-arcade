@@ -216,5 +216,5 @@ Package validation is separate from build automation. See [portrait verification
 
 ## Linux AppImage compatibility
 - [x] Reproduce the GPG_ERROR_1.0 lookup failure with a prior libgpg-error.
-- [ ] Package matching libraries and verify the new image with the old host environment.
+- [x] Package matching libraries and verify the new image with the old host environment.
 - [ ] Verify full download and publish version-specific launch instructions.
