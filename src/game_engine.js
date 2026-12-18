@@ -12,13 +12,7 @@ import { HudUI } from './hud_ui.js';
 import * as MotionControlsMod from './motion_controls.js';
 import * as AudioEngineMod from './audio_engine.js';
 import { RacketKinematicsController } from './racket_kinematics.js';
-import {
-  upgradeMiiCharacterMaterials,
-  upgradeRacketMaterials,
-  updateCharacterContactShadow
-} from './mii_model_overhaul.js';
-import { MiiBodyAnimator } from './mii_body_animation.js';
-import { MiiFacialFXController } from './mii_facial_fx.js';
+import { attachAthlete, AthleteMotion, createSpectators, finishPose } from './athletes.js';
 import { SwingVFXManager } from './swing_vfx.js';
 
 // Modular Squash Architecture
@@ -579,8 +573,8 @@ export class ArgonTennisEngine {
     this.starParticles = [];
 
     this.racketKinematics = new RacketKinematicsController();
-    this.bodyAnimator = new MiiBodyAnimator();
-    this.facialFX = new MiiFacialFXController(this.scene);
+    this.bodyAnimator = new AthleteMotion();
+    this.facialFX = this.bodyAnimator;
     this.swingVfx = new SwingVFXManager(this.scene);
 
     this._setupLightingAndSky();
@@ -1839,28 +1833,21 @@ export class ArgonTennisEngine {
       return new THREE.Group();
     };
 
-    const [stadiumScene, playerScene, opponentScene, racketScene, ballScene, crowdScene] = await Promise.all([
-      loadGLB('https://www.gstatic.com/aistudio/starter-apps/tennis/models/stadium_court.glb?v=argon4_kinetic'),
-      loadGLB('https://www.gstatic.com/aistudio/starter-apps/tennis/models/mii_player.glb?v=argon4_kinetic'),
-      loadGLB('https://www.gstatic.com/aistudio/starter-apps/tennis/models/mii_opponent.glb?v=argon4_kinetic'),
-      loadGLB('https://www.gstatic.com/aistudio/starter-apps/tennis/models/tennis_racket.glb?v=argon4_kinetic'),
-      loadGLB('https://www.gstatic.com/aistudio/starter-apps/tennis/models/tennis_ball.glb?v=argon4_kinetic'),
-      loadGLB('https://www.gstatic.com/aistudio/starter-apps/tennis/models/mii_crowd.glb?v=argon4_kinetic')
+    const [stadiumScene, racketScene] = await Promise.all([
+      loadGLB('stadium_court.glb'),
+      loadGLB('tennis_racket.glb')
     ]);
 
-    const playerPartnerScene = playerScene.clone(true);
-    const opponentPartnerScene = opponentScene.clone(true);
-
     this._prepareSurroundingArena(stadiumScene);
-    this._prepareCrowd(crowdScene);
-    this._prepareMiiActor(this.player, playerScene, racketScene, 'p1');
-    this._prepareMiiActor(this.opponent, opponentScene, racketScene, 'p2');
-    this._prepareMiiActor(this.playerPartner, playerPartnerScene, racketScene, 'p1');
-    this._prepareMiiActor(this.opponentPartner, opponentPartnerScene, racketScene, 'p2');
+    this._prepareCrowd(createSpectators());
+    this._prepareAthlete(this.player, racketScene, 'p1');
+    this._prepareAthlete(this.opponent, racketScene, 'p2');
+    this._prepareAthlete(this.playerPartner, racketScene, 'p1');
+    this._prepareAthlete(this.opponentPartner, racketScene, 'p2');
     this.playerPartner.root.visible = false;
     this.opponentPartner.root.visible = false;
 
-    this._prepareSquashBall(ballScene);
+    this._prepareSquashBall();
     this._bootInitialStateFromURL();
 
     this.clock.start();
@@ -1966,36 +1953,8 @@ export class ArgonTennisEngine {
     this.scene.add(crowdScene);
   }
 
-  _prepareMiiActor(actor, modelScene, racketTemplate, paletteKey = 'p1') {
-    actor.model = modelScene;
-    modelScene.traverse((child) => {
-      if (child.isMesh) {
-        child.castShadow = true;
-        child.receiveShadow = true;
-      }
-      child.userData.basePos = child.position.clone();
-      child.userData.baseRot = child.rotation.clone();
-      const name = (child.name || '').trim();
-      if (/^head(\.?0*\d+)?$/i.test(name) && (!actor.parts.head || !child.isMesh)) {
-        actor.parts.head = child;
-      } else if (/^torso(\.?0*\d+)?$/i.test(name) && (!actor.parts.torso || !child.isMesh)) {
-        actor.parts.torso = child;
-      } else if (/^hand_l(\.?0*\d+)?$/i.test(name) && (!actor.parts.handL || !child.isMesh)) {
-        actor.parts.handL = child;
-      } else if (/^hand_r(\.?0*\d+)?$/i.test(name) && (!actor.parts.handR || !child.isMesh)) {
-        actor.parts.handR = child;
-      } else if (/^foot_l(\.?0*\d+)?$/i.test(name) && (!actor.parts.footL || !child.isMesh)) {
-        actor.parts.footL = child;
-      } else if (/^foot_r(\.?0*\d+)?$/i.test(name) && (!actor.parts.footR || !child.isMesh)) {
-        actor.parts.footR = child;
-      }
-    });
-
-    modelScene.scale.setScalar(1.06);
-    actor.root.add(modelScene);
-    upgradeMiiCharacterMaterials(actor, paletteKey);
-    this.facialFX && this.facialFX.attachFacialRig(actor);
-    this.bodyAnimator && this.bodyAnimator.setupArticulatedMiiRig(actor);
+  _prepareAthlete(actor, racketTemplate, paletteKey) {
+    attachAthlete(actor, paletteKey);
 
     if (actor.role === 'player' && actor.parts.torso) {
       const canvas = document.createElement('canvas');
@@ -2009,9 +1968,9 @@ export class ArgonTennisEngine {
       texture.colorSpace = THREE.SRGBColorSpace;
       const material = new THREE.MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 });
       for (const side of [1, -1]) {
-        const marking = new THREE.Mesh(new THREE.PlaneGeometry(.43, .18), material);
+        const marking = new THREE.Mesh(new THREE.PlaneGeometry(.25, .094), material);
         marking.name = side === 1 ? 'YouJerseyFront' : 'YouJerseyBack';
-        marking.position.set(0, .32, side * .183);
+        marking.position.set(0, .395, side * .134);
         marking.rotation.y = side === 1 ? 0 : Math.PI;
         actor.parts.torso.add(marking);
       }
@@ -2024,7 +1983,6 @@ export class ArgonTennisEngine {
         child.receiveShadow = true;
       }
     });
-    upgradeRacketMaterials(racket);
     racket.scale.set(1.02, 1.22, 1.02);
     actor.racketMesh = racket;
     actor.racketPivot.position.set(-0.36, 0.9, 0.16);
@@ -2284,7 +2242,9 @@ export class ArgonTennisEngine {
         this.racketKinematics.update(this.player, 0.016, { ball: this.ball, phase: this.phase });
         this.player.racketKinematics.swingActive = true;
         this.player.racketKinematics.swingElapsed = elapsed;
-        this.bodyAnimator.updateMiiBodyAnimation(this.player, 0.016, this);
+        this.bodyAnimator.animate(this.player, 0.016, this);
+        syncRacketGrip(this.player, 0.016);
+        finishPose(this.player);
       }
       this.player.root.updateMatrixWorld(true);
     };
@@ -3418,8 +3378,8 @@ export class ArgonTennisEngine {
       this._broadcastMultiplayerSnapshot();
     }
 
-    this._updateMiiAnimation(this.player, dt);
-    this._updateMiiAnimation(this.opponent, dt);
+    this._updateAthlete(this.player, dt);
+    this._updateAthlete(this.opponent, dt);
     if(this.phase==='RALLY'||this.phase==='POINT_SETTLE') this.pointPresentation.record(dt,this.ball,[this.player,this.opponent]);
     this._updateCrowdAnimation(dt);
 
@@ -3923,7 +3883,6 @@ export class ArgonTennisEngine {
     if (this.facialFX) {
       this.facialFX.setExpression(this.player, playerWonPoint ? 'happy_grin' : 'shocked_loss', 1.8);
       this.facialFX.setExpression(this.opponent, playerWonPoint ? 'shocked_loss' : 'happy_grin', 1.8);
-      this.facialFX.triggerEmoteBurst(playerWonPoint ? this.player : this.opponent, 'win');
     }
 
     this.audioEngine && this.audioEngine.playCrowdReaction(playerWonPoint ? 'cheer' : 'ooh');
@@ -4103,12 +4062,8 @@ export class ArgonTennisEngine {
     });
   }
 
-  _updateMiiAnimation(actor, dt) {
-    if (this.phase === 'POINT_REPLAY') {
-      // Replay restores the root pose, but the contact shadow lives in the scene.
-      updateCharacterContactShadow(actor);
-      return;
-    }
+  _updateAthlete(actor, dt) {
+    if (this.phase === 'POINT_REPLAY') return;
     if (!actor.model) return;
     if (actor.swingTimer > 0) actor.swingTimer = Math.max(0, actor.swingTimer - dt);
     if (actor.arcVisibleTimer > 0) actor.arcVisibleTimer = Math.max(0, actor.arcVisibleTimer - dt);
@@ -4138,26 +4093,13 @@ export class ArgonTennisEngine {
       });
     }
 
-    if (this.bodyAnimator) {
-      this.bodyAnimator.updateMiiBodyAnimation(actor, dt, this);
-    } else {
-      actor.root.position.set(actor.pos.x, actor.pos.y, actor.pos.z);
-    }
-
+    this.bodyAnimator.animate(actor, dt, this);
     if (!StrokeMotion.applyPose(actor, this.ball)) {
       actor.root.rotation.set(0, StrokeMotion.readyYaw(actor, this.ball), 0);
     }
 
     syncRacketGrip(actor, dt);
-    updateCharacterContactShadow(actor, actor.rig?.verticalHopOffset || 0);
-    this.facialFX &&
-      this.facialFX.update(actor, dt, {
-        phase: this.phase,
-        ball: this.ball,
-        score: this.score,
-        rallyCount: this.ball.rallyStrokeCount,
-        camera: this.camera
-      });
+    finishPose(actor);
   }
 
   _updateCrowdAnimation(dt) {
