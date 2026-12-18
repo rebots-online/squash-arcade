@@ -206,8 +206,8 @@ Current operator override: no automated tests for follow-up work. TASK-40–45 t
 Independent source/deterministic review accepted all six entities at d8ad00d after follow-up repairs. Review evidence and the separate browser/deployment gates: DOCS/VERIFICATION/smart-volleys/RESULTS.md.
 
 ## Local portrait athletes
-- [ ] New articulated athletes and crowd integrated into engine.
-- [ ] Local camera, file, framing and HUD.
-- [ ] Local fitted face geometry and fallback.
+- [x] New articulated athletes and crowd integrated into engine.
+- [x] Local camera, file, framing and HUD.
+- [x] Local fitted face geometry and fallback.
 - [ ] Versioned web, PWA and native build automation.
 - [ ] Browser match and privacy checks.
