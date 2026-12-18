@@ -2549,7 +2549,7 @@ dependencies = [
 
 [[package]]
 name = "squash-arcade"
-version = "0.0.0"
+version = "1.12.2725"
 dependencies = [
  "tauri",
  "tauri-build",
