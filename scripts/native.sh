@@ -32,6 +32,8 @@ publish_artifact() {
   test -s "dist/$dest"
 }
 linux_build() {
+  # appimagetool rejects private umasks inside the packaged filesystem.
+  umask 022
   tauri_cli build --ci --config "$config" --no-bundle
   local ext format candidate failed=0
   for ext in deb rpm AppImage; do
@@ -39,6 +41,7 @@ linux_build() {
     if tauri_cli bundle --ci --config "$config" --bundles "$format"; then
       candidate=$(find src-tauri/target/release/bundle -name "*.$ext" -type f -printf '%T@ %p\n' | sort -nr | sed -n '1s/^[^ ]* //p')
       publish_artifact "$candidate" "linux.$ext"
+      if [[ $ext == AppImage ]]; then scripts/appimage-parts.sh; fi
     else
       echo "Failed Linux $format packaging" >&2
       failed=1
