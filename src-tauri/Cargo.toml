@@ -1,6 +1,8 @@
 [package]
 name = "squash-arcade"
 edition = "2021"
+authors = ["Robin L. M. Cheung, MBA"]
+description = "Squash Arcade with local portrait athletes"
 publish = false
 build = "build.rs"
 

@@ -28,10 +28,19 @@ publish_artifact() {
   test -s "dist/$dest"
 }
 linux_build() {
-  tauri_cli build --ci --config "$config" --bundles appimage,deb,rpm
-  for ext in AppImage deb rpm; do
-    publish_artifact "$(find src-tauri/target/release/bundle -name "*.$ext" -type f -printf '%T@ %p\n' |sort -nr |head -1 |cut -d' ' -f2-)" "linux.$ext"
+  tauri_cli build --ci --config "$config" --no-bundle
+  local ext format candidate failed=0
+  for ext in deb rpm AppImage; do
+    format=$(printf '%s' "$ext" | tr '[:upper:]' '[:lower:]')
+    if tauri_cli bundle --ci --config "$config" --bundles "$format"; then
+      candidate=$(find src-tauri/target/release/bundle -name "*.$ext" -type f -printf '%T@ %p\n' | sort -nr | sed -n '1s/^[^ ]* //p')
+      publish_artifact "$candidate" "linux.$ext"
+    else
+      echo "Failed Linux $format packaging" >&2
+      failed=1
+    fi
   done
+  return "$failed"
 }
 windows_build() {
   local target=x86_64-pc-windows-msvc
