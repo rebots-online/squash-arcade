@@ -12,3 +12,9 @@ Local camera and photo portraits, articulated athletes and offline installation.
 - 70e3651 Support private camera capture and file framing for both court avatars and HUD
 - 5da51d6 Default to offline controls in the Node engine harness
 - 991665f Stamp splash and installable court web bundle with offline cache and changelog
+
+## Completing the native packages
+
+- Added shared toolchain discovery and build_all.sh resume checks.
+- Added a portable Windows launcher and NSIS setup with WebView2 loader validation.
+- Signed the ARM64 APK and AAB, aligned Android libraries to 16 KiB and verified the separate native symbols.
