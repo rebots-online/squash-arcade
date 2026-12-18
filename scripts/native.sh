@@ -13,8 +13,12 @@ node --input-type=module <<'JS'
 import fs from 'node:fs';
 const version = fs.readFileSync('version.txt','utf8').trim();
 const [major,minor,stamp] = version.split('.').map(Number);
+const semver = [major,minor,stamp].join('.');
+const cargo = 'src-tauri/Cargo.toml';
+const manifest = fs.readFileSync(cargo, 'utf8').replace(/^version = ".*"\n/m, '');
+fs.writeFileSync(cargo, manifest.replace('[package]', '[package]\nversion = "'+semver+'"'));
 fs.writeFileSync('src-tauri/release.json', JSON.stringify({
-  version: [major,minor,stamp].join('.'),
+  version: semver,
   build: {frontendDist: '../dist/v'+version+'/squash-arcade-v'+version+'-web'},
   bundle: {android:{versionCode:major*100000+minor}}
 }));

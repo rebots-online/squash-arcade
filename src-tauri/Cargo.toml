@@ -1,4 +1,5 @@
 [package]
+version = "1.12.2725"
 name = "squash-arcade"
 edition = "2021"
 authors = ["Robin L. M. Cheung, MBA"]
