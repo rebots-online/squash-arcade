@@ -1,0 +1,36 @@
+#title-modal.menu-collapsed .portrait-row, .portrait-studio [hidden] { display:none !important }
+.portrait-row, .portrait-pair {display:grid; grid-template-columns:1fr 1fr; gap:8px}
+.portrait-row {width:100%; flex:none}
+.portrait-row button, .portrait-studio button {
+  appearance:none; display:flex; justify-content:center; align-items:center; gap:6px;
+  border:1px solid #5184a3; border-radius:12px; padding:6px;
+  cursor:pointer; color:white; background:#153d60; font:700 14px/1.2 system-ui;
+}
+.portrait-row button {font-size:12px; border-radius:24px; padding:4px}
+.portrait-row canvas {width:27px; height:27px}
+.portrait-studio {
+  pointer-events:auto; position:fixed; inset:0; margin:auto; box-sizing:border-box;
+  width:min(404px,94vw); max-height:94dvh; overflow:auto; overscroll-behavior:contain;
+  padding:18px; font:500 14px/1.4 system-ui; text-align:left; color:#ecf6ff;
+  background:linear-gradient(160deg,#143b58,#08172a); border:1px solid #81caeb;
+  border-radius:24px; box-shadow:0 18px 68px #001023aa;
+}
+.portrait-studio::backdrop {background:#030c1dc9; backdrop-filter:blur(5px)}
+.portrait-studio header {display:flex; align-items:center; justify-content:space-between}
+.portrait-studio h2 {font-size:21px; margin:0; color:white}
+.portrait-studio p {margin:10px 0}
+.portrait-studio [role=status] {color:#ffe598}
+.portrait-studio .portrait-note {color:#bfdaef; font-size:12px}
+.portrait-studio button {min-height:42px}
+.portrait-studio button[data-close] {width:42px; border-radius:50%; font-size:22px}
+.portrait-studio button[data-capture] {width:100%; margin-top:8px}
+.portrait-studio button:is([data-apply],[data-capture]) {background:#9beafe; color:#051f39}
+.portrait-studio button:disabled {opacity:.55; cursor:default}
+.portrait-studio button:enabled:hover, .portrait-row button:hover {filter:brightness(1.2)}
+.portrait-studio :focus-visible, .portrait-row button:focus-visible {outline:3px solid #ffd449; outline-offset:2px}
+.portrait-frame {margin:0 auto 14px; position:relative; width:min(100%,34dvh,290px); aspect-ratio:1; overflow:hidden; border-radius:20px}
+.portrait-frame video, .portrait-frame canvas {display:block; width:100%; height:100%; object-fit:cover}
+.portrait-frame::after {content:""; position:absolute; inset:5% 12.5%; border-radius:50%; border:2px dashed white; box-shadow:0 0 0 100vmax #0615238c}
+.portrait-studio [data-adjust] {margin-top:10px}
+.portrait-studio label {display:grid; grid-template-columns:95px auto; align-items:center; min-height:34px}
+.portrait-studio input[type=range] {width:100%; min-width:0; accent-color:#9beafe; cursor:pointer}
