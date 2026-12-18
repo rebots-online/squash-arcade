@@ -20,7 +20,7 @@ for tool in node npm cargo rustc; do
 done
 check_only=${2:-}
 case "${1:-all}" in linux|windows|android|all) ;; *) fail 'Expected linux, windows, android or all' ;; esac
-case "$check_only" in ''|--check) ;; *) fail 'Unknown option. Use --check for preflight.' ;; esac
+case "$check_only" in ''|--check|--resume) ;; *) fail 'Unknown option. Use --check for preflight.' ;; esac
 if [[ $check_only != --check ]]; then
   v=v$(cat version.txt)
   name="squash-arcade-$v"
@@ -28,6 +28,57 @@ if [[ $check_only != --check ]]; then
   [[ -s "$out/$name-web/index.html" ]] || fail "Run ./build_all.sh web first for $v"
   export npm_config_cache="${npm_config_cache:-/tmp/npm}"
   tauri_cli() { npm exec -y --package=@tauri-apps/cli@2.13.1 -- tauri "$@"; }
+  config=src-tauri/release.json
+fi
+if [[ $check_only == --resume ]]; then
+  # A retry may run alongside another platform. Inspect shared inputs read-only.
+  case "$1" in windows|android) ;; *) fail 'Resume requires windows or android.' ;; esac
+  require git 'Install Git to validate the original web sources.'
+  node --input-type=module <<'JS' || fail 'Cannot resume. Restore the stamped inputs or run a fresh ./build_all.sh after active builds finish.'
+import fs from 'node:fs';
+import {execFileSync} from 'node:child_process';
+import assert from 'node:assert/strict';
+const read = file => fs.readFileSync(file, 'utf8');
+const json = file => JSON.parse(read(file));
+const git = (...args) => execFileSync('git', args, {encoding:'utf8'});
+const version = read('version.txt').trim();
+assert.match(version, /^\d+\.\d+\.\d{5}$/);
+const web = 'dist/v'+version+'/squash-arcade-v'+version+'-web';
+const deployment = json(web+'/deployment.json');
+assert.deepEqual(deployment, json('public/deployment.json'), 'Web deployment differs from public/deployment.json');
+assert.equal(deployment.version, version, 'Web version mismatch');
+assert.equal(json('package.json').version, version, 'Package version mismatch');
+assert.match(deployment.sourceCommit, /^[a-f0-9]{40}$/);
+git('merge-base', '--is-ancestor', deployment.sourceCommit, 'HEAD');
+const original = JSON.parse(git('show', deployment.sourceCommit+':package.json'));
+// The native Gradle runner adds scripts.tauri independently of the web release.
+const current = json('package.json');
+delete original.scripts.tauri;
+delete current.scripts.tauri;
+assert.deepEqual({...original, version}, current, 'Package changed since the web build');
+const inputs = ['src','index.html','public','vite.config.ts','scripts/offline-worker.js','scripts/download-assets.mjs',':(exclude)public/deployment.json'];
+git('diff','--exit-code','--name-only',deployment.sourceCommit,'--',...inputs);
+assert.equal(git('ls-files','--others','--exclude-standard','--',...inputs),'','Untracked web sources');
+git('diff','--exit-code','--name-only','HEAD','--',web);
+assert.ok(read(web+'/sw.js').includes('squash-portrait-'+version+"'"),'Stale web cache');
+const entry = read(web+'/index.html').match(/src="\/?(assets\/index-[^"]+\.js)"/);
+assert.ok(entry && fs.statSync(web+'/'+entry[1]).size, 'Missing web entry bundle');
+const [major,minor,build] = version.split('.').map(Number);
+const semver = [major,minor,build].join('.');
+const config = json('src-tauri/release.json');
+assert.equal(config.version, semver, 'Tauri version mismatch');
+assert.equal(config.build.frontendDist, '../'+web, 'Wrong Tauri web directory');
+assert.equal(config.bundle.android.versionCode, major*100000+minor, 'Android version mismatch');
+assert.equal(read('src-tauri/Cargo.toml').match(/^version = "([^"]+)"/m)?.[1], semver, 'Cargo version mismatch');
+for (const file of json('src-tauri/tauri.conf.json').bundle.icon) assert.ok(fs.statSync('src-tauri/'+file).size, 'Empty Tauri icon');
+console.log('Validated existing web and native inputs for v'+version);
+JS
+  if [[ $1 == android && ! -s src-tauri/gen/android/app/build.gradle.kts ]]; then
+    fail 'Resume requires a previously initialized Tauri Android project.'
+  fi
+  check_only=${3:-}
+  [[ -z $check_only || $check_only == --check ]] || fail 'Expected --resume [--check]'
+elif [[ $check_only != --check ]]; then
   tauri_cli icon public/icon-512.png
   node --input-type=module <<'JS'
 import fs from 'node:fs';
@@ -43,7 +94,6 @@ fs.writeFileSync('src-tauri/release.json', JSON.stringify({
   bundle: {android:{versionCode:major*100000+minor}}
 }));
 JS
-  config=src-tauri/release.json
 fi
 publish_artifact() {
   local dest="$name-$2"
@@ -104,14 +154,16 @@ windows_build() {
       ;;
     *)
       if [[ -n $tools && -d $tools/win-tools/usr ]]; then
+        export CARGO_PROFILE_RELEASE_OPT_LEVEL="${CARGO_PROFILE_RELEASE_OPT_LEVEL:-1}"
+        export CARGO_PROFILE_RELEASE_DEBUG="${CARGO_PROFILE_RELEASE_DEBUG:-0}"
         export WROOT="${WROOT:-$tools/win-tools/usr}"
         export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$tools/win-target}" XDG_CACHE_HOME="${XDG_CACHE_HOME:-$tools/win-cache}"
       fi
       if [[ -n ${WROOT:-} ]]; then
         export PATH="$PATH:$WROOT/bin" NSISDIR="${NSISDIR:-$WROOT/share/nsis}"
       fi
-      for tool in x86_64-w64-mingw32-gcc x86_64-w64-mingw32-windres makensis; do
-        require "$tool" 'Install MinGW-w64 and NSIS or set WROOT.'
+      for tool in x86_64-w64-mingw32-gcc x86_64-w64-mingw32-windres makensis 7z; do
+        require "$tool" 'Install MinGW-w64, NSIS and 7zip or set WROOT.'
       done
       [[ -d $(rustc --print target-libdir --target x86_64-pc-windows-gnu) ]] || fail 'Run rustup target add x86_64-pc-windows-gnu.'
       [[ -f scripts/windows-cross.sh ]] || fail 'Missing scripts/windows-cross.sh. Restore the Windows packaging script.'

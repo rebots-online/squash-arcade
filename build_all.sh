@@ -6,10 +6,15 @@ export npm_config_cache="${npm_config_cache:-/tmp/npm}"
 target=${1:-all}
 case "$target" in
   all|web|linux|windows|android) ;;
-  *) echo 'Usage: ./build_all.sh [web|linux|windows|android|all] [--check]' >&2; exit 2 ;;
+  *) echo 'Usage: ./build_all.sh [web|linux|windows|android|all] [--check|--resume [--check]]' >&2; exit 2 ;;
 esac
+if [[ ${2:-} == --resume ]]; then
+  case "$target" in windows|android) ;; *) echo 'Resume requires windows or android.' >&2; exit 2 ;; esac
+  if (( $# > 3 )) || [[ $# == 3 && $3 != --check ]]; then echo 'Expected --resume [--check]' >&2; exit 2; fi
+  exec scripts/native.sh "$@"
+fi
 if (( $# > 2 )) || [[ $# == 2 && $2 != --check ]]; then
-  echo 'Pass --check after the target for a toolchain check without a build.' >&2
+  echo 'Use --check for preflight or --resume for an existing Windows or Android build.' >&2
   exit 2
 fi
 for tool in node npm git zip; do
