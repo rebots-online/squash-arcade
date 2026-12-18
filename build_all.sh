@@ -3,6 +3,24 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 export npm_config_cache="${npm_config_cache:-/tmp/npm}"
+target=${1:-all}
+case "$target" in
+  all|web|linux|windows|android) ;;
+  *) echo 'Usage: ./build_all.sh [web|linux|windows|android|all] [--check]' >&2; exit 2 ;;
+esac
+if (( $# > 2 )) || [[ $# == 2 && $2 != --check ]]; then
+  echo 'Pass --check after the target for a toolchain check without a build.' >&2
+  exit 2
+fi
+for tool in node npm git zip; do
+  command -v "$tool" >/dev/null || { echo "Install $tool for web packaging" >&2; exit 1; }
+done
+# Check toolchains without changing the version, building or downloading packages.
+if [[ ${2:-} == --check ]]; then
+  echo 'Web packaging tools available'
+  if [[ $target != web ]]; then scripts/native.sh "$target" --check; fi
+  exit 0
+fi
 npm run build
 v=v$(cat version.txt)
 out="dist/$v"
