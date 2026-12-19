@@ -30,7 +30,10 @@
 .portrait-studio :focus-visible, .portrait-row button:focus-visible {outline:3px solid #ffd449; outline-offset:2px}
 .portrait-frame {margin:0 auto 14px; position:relative; width:min(100%,34dvh,290px); aspect-ratio:1; overflow:hidden; border-radius:20px}
 .portrait-frame video, .portrait-frame canvas {display:block; width:100%; height:100%; object-fit:cover}
-.portrait-frame::after {content:""; position:absolute; inset:5% 12.5%; border-radius:50%; border:2px dashed white; box-shadow:0 0 0 100vmax #0615238c}
+.portrait-frame canvas[tabindex="0"] {cursor:grab; touch-action:none; user-select:none; pointer-events:auto}
+.portrait-frame canvas:active {cursor:grabbing}
+.portrait-frame canvas:focus-visible {outline-offset:-4px}
+.portrait-frame::after {pointer-events:none; content:""; position:absolute; inset:5% 12.5%; border-radius:50%; border:2px dashed white; box-shadow:0 0 0 100vmax #0615238c}
 .portrait-studio [data-adjust] {margin-top:10px}
 .portrait-studio label {display:grid; grid-template-columns:95px auto; align-items:center; min-height:34px}
 .portrait-studio input[type=range] {width:100%; min-width:0; accent-color:#9beafe; cursor:pointer}

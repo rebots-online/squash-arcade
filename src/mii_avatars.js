@@ -48,6 +48,7 @@ export function renderAllHudMiiAvatars() {
   players.textContent = 'Players';
   players.setAttribute('aria-haspopup', 'dialog');
   players.onclick = async () => {
+    if (document.querySelector(".player-gallery[open]")) return;
     players.disabled = true;
     try {
       const { showPlayers } = await import('./player_gallery.js');
@@ -83,7 +84,7 @@ function openStudio(slot, parent = document.getElementById('title-modal')) {
     <header><h2 id="portrait-title">Player ${slot[1]} portrait</h2><button data-close aria-label="Close">×</button></header>
     <p>Use a front-facing photo. Fit your face inside the oval.</p>
     <div class="portrait-frame">
-      <canvas width="768" height="768"></canvas>
+      <canvas width="768" height="768" aria-label="Position photo using drag or arrow keys"></canvas>
       <video muted autoplay playsinline hidden></video>
     </div>
     <div class="portrait-pair">
@@ -94,8 +95,7 @@ function openStudio(slot, parent = document.getElementById('title-modal')) {
     <button data-capture hidden>Take photo</button>
     <div data-adjust hidden>
       <label>Zoom<input type="range" min="0.7" max="5" value="1" step="0.01"></label>
-      <label>Horizontal<input type="range" min="-1" max="1" value="0" step="0.005"></label>
-      <label>Vertical<input type="range" min="-1" max="1" value="0" step="0.005"></label>
+      <p class="portrait-note">Drag the photo or use the arrow keys to line up your face.</p>
     </div>
     <p role="status"></p>
     <p class="portrait-note">Photos stay in this tab and clear on reload. Other devices won't see them.</p>
@@ -111,7 +111,8 @@ function openStudio(slot, parent = document.getElementById('title-modal')) {
   const adjust = find('[data-adjust]');
   const apply = find('[data-apply]');
   const status = find('[role=status]');
-  const [zoom, horizontal, vertical] = dialog.querySelectorAll('[type=range]');
+  const zoom = find('[type=range]');
+  let panX = 0, panY = 0, drag = null, cameraTimer;
   const size = preview.width;
   let source = current[slot];
   let generation = 0;
@@ -119,6 +120,7 @@ function openStudio(slot, parent = document.getElementById('title-modal')) {
 
   function stopCamera() {
     generation++;
+    clearTimeout(cameraTimer);
     stop(video.srcObject);
     video.srcObject = null;
     video.hidden = capture.hidden = true;
@@ -134,14 +136,62 @@ function openStudio(slot, parent = document.getElementById('title-modal')) {
     const ctx = preview.getContext('2d');
     ctx.fillStyle = '#172739';
     ctx.fillRect(0, 0, size, size);
-    ctx.drawImage(source, (size-w)/2 + horizontal.valueAsNumber*w/2,
-      (size-h)/2 + vertical.valueAsNumber*h/2, w, h);
+    ctx.drawImage(source, (size-w)/2 + panX*w, (size-h)/2 + panY*h, w, h);
+  }
+
+  // Keep offsets in source fractions so the selected center survives zoom.
+  function pan(dx, dy) {
+    if (!source) return;
+    const scale = preview.getBoundingClientRect().width * zoom.valueAsNumber / Math.min(source.width, source.height);
+    const limit = value => Math.max(-.5, Math.min(.5, value));
+    panX = limit(panX + dx / (scale * source.width));
+    panY = limit(panY + dy / (scale * source.height));
+    paint();
+  }
+  for (const type of ['pointerdown','pointermove','pointerup','pointercancel','mousedown','mousemove','mouseup','touchstart','touchmove','touchend']) {
+    preview.addEventListener(type, event => event.stopPropagation());
+  }
+  preview.onpointerdown = event => {
+    if (!source || !event.isPrimary || event.button !== 0) return;
+    preview.focus({preventScroll:true});
+    preview.setPointerCapture(event.pointerId);
+    drag = event;
+  };
+  preview.onpointermove = event => {
+    if (event.pointerId !== drag?.pointerId) return;
+    pan(event.clientX - drag.clientX, event.clientY - drag.clientY);
+    drag = event;
+  };
+  preview.onlostpointercapture = () => { drag = null; };
+  preview.onkeydown = event => {
+    const delta = {ArrowLeft:[-1,0], ArrowRight:[1,0], ArrowUp:[0,-1], ArrowDown:[0,1]}[event.key];
+    if (!delta) return;
+    event.preventDefault();
+    const step = event.shiftKey ? 12 : 2;
+    pan(delta[0] * step, delta[1] * step);
+  };
+
+  // A playing stream can still yield a blank frame during camera warm-up.
+  function hasDetail(canvas) {
+    const probe = document.createElement('canvas');
+    probe.width = probe.height = 32;
+    const ctx = probe.getContext('2d');
+    ctx.drawImage(canvas, 0, 0, 32, 32);
+    const data = ctx.getImageData(8, 8, 16, 16).data;
+    let low = 765, high = 0;
+    for (let i=0; i<data.length; i+=4) {
+      const light = data[i]+data[i+1]+data[i+2];
+      low = Math.min(low, light);
+      high = Math.max(high, light);
+    }
+    return high - low > 8;
   }
 
   function review(image) {
     source = image;
     zoom.value = '1';
-    horizontal.value = vertical.value = '0';
+    panX = panY = 0;
+    preview.tabIndex = source ? 0 : -1;
     stopCamera();
     paint();
   }
@@ -165,9 +215,29 @@ function openStudio(slot, parent = document.getElementById('title-modal')) {
   find('[data-remove]').disabled = !current[slot];
   find('[data-remove]').onclick = () => { setPortrait(slot, null); close(); };
   adjust.oninput = paint;
-  apply.onclick = () => {
-    setPortrait(slot, preview);
+  apply.onclick = async () => {
+    if (!source || preview.hidden) return;
+    paint();
+    if (!hasDetail(preview)) {
+      status.textContent = 'The center looks blank. Reposition your face or try a new photo.';
+      return;
+    }
+    const frozen = document.createElement('canvas');
+    frozen.width = frozen.height = size;
+    frozen.getContext('2d').drawImage(preview, 0, 0);
+    setPortrait(slot, frozen);
     close();
+    if (!document.querySelector('.player-gallery[open]')) {
+      const { showPlayers } = await import('./player_gallery.js');
+      if (!document.querySelector('.player-gallery[open]')) showPlayers(openStudio);
+    }
+    const gallery = document.querySelector('.player-gallery[open]');
+    const angle = gallery?.querySelector('input[type=range]');
+    if (angle) {
+      angle.value = '0';
+      angle.dispatchEvent(new Event('input', {bubbles:true}));
+    }
+    window.dispatchEvent(new CustomEvent('portrait-applied', {detail:{slot}}));
   };
 
   find('[data-camera]').onclick = async () => {
@@ -182,11 +252,31 @@ function openStudio(slot, parent = document.getElementById('title-modal')) {
       video.srcObject = stream;
       video.hidden = false;
       preview.hidden = apply.disabled = adjust.hidden = true;
+      status.textContent = 'Starting camera…';
+      cameraTimer = setTimeout(() => {
+        stopCamera();
+        status.textContent = 'No camera frame received. Retry or upload a photo.';
+      }, 12000);
+      stream.getVideoTracks()[0]?.addEventListener('ended', () => {
+        if (request !== generation) return;
+        stopCamera();
+        status.textContent = 'The camera disconnected. Retry or upload a photo.';
+      });
       await video.play();
+      function ready() {
+        if (request !== generation) return;
+        if (video.readyState < 2 || !video.videoWidth || !video.videoHeight) {
+          requestAnimationFrame(ready);
+          return;
+        }
+        clearTimeout(cameraTimer);
+        status.textContent = '';
+        capture.hidden = false;
+        capture.focus();
+      }
       if (request !== generation) return;
-      status.textContent = '';
-      capture.hidden = false;
-      capture.focus();
+      if (video.requestVideoFrameCallback) video.requestVideoFrameCallback(ready);
+      else requestAnimationFrame(ready);
     } catch {
       if (request !== generation) return;
       stopCamera();
@@ -197,9 +287,16 @@ function openStudio(slot, parent = document.getElementById('title-modal')) {
     const frame = document.createElement('canvas');
     frame.width = video.videoWidth;
     frame.height = video.videoHeight;
-    if (!frame.width || !frame.height) return;
-    frame.getContext('2d').drawImage(video, 0, 0);
+    try {
+      if (video.readyState < 2 || !frame.width || !frame.height) throw Error();
+      frame.getContext('2d').drawImage(video, 0, 0);
+      if (!hasDetail(frame)) throw Error();
+    } catch {
+      status.textContent = 'Blank camera frame. Check your lighting and take another photo.';
+      return;
+    }
     review(frame);
+    preview.focus({preventScroll:true});
   };
   find('[data-file]').onclick = () => { stopCamera(); file.click(); };
   file.onchange = async () => {
