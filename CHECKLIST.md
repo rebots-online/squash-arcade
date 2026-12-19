@@ -218,3 +218,6 @@ Package validation is separate from build automation. See [portrait verification
 - [x] Reproduce the GPG_ERROR_1.0 lookup failure with a prior libgpg-error.
 - [x] Package matching libraries and verify the new image with the old host environment.
 - [x] Verify full download and publish version-specific launch instructions.
+
+## Walk-up web release
+- [x] Publish the avatar edition to squash.robin.mba before native packaging, verify the live web files and exercise touch and keyboard influence.

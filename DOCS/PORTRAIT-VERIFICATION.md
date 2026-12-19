@@ -27,3 +27,9 @@ The ARM64 APK and AAB completed through `./build_all.sh android --resume` with t
 On x86_64, v1.12.02725 extracted with the Debian 12 libgpg-error 1.46 directory first in LD_LIBRARY_PATH and LD_BIND_NOW=1 failed before the window opened. Its bundled libgcrypt.so.20 required gpgrt_add_post_log_func@GPG_ERROR_1.0 and the host library lacked that symbol. The regression test must open the game with that same older library directory in the environment and no preload or system updates.
 
 [v1.13.02728 Linux test results and download instructions](../dist/v1.13.02728/AppImage.md) include the host libraries used for the before/after comparison. A Chromium download from the local download page yielded 134,625,784 bytes and matched the release SHA-256. The Linux build resumed at AppImage packaging after a generated icon filename correction in aae41aa.
+
+### Web release v1.19.03936
+
+The previous squash.robin.mba release was v1.18.86681 at Surge revision 1793202071852. The build used that live stamp as its migration floor. The new revision 1797673947193 served all 27 web files byte-for-byte over HTTPS using curl with certificate verification. No DNS edits were needed.
+
+Chromium loaded the public root at 390 × 780 and 1280 × 760. Both sessions entered RALLY automatically. A touch on Lob during live play set the queued lob and the HUD read RED: Lob. The queue cleared before expiry as the rally progressed. Keyboard 3 selected Boast. Spectator and automatic play stayed active. The browser harness bypassed the cloud proxy certificate error for these interaction checks. Lint passed and all 62 Node tests passed. This release was web-only.
