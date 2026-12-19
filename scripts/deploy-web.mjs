@@ -15,12 +15,13 @@ for (const dir of ['dist', `dist/v${version}`, web]) {
   if (!fs.lstatSync(dir).isDirectory()) throw new Error('Unsafe deployment directory');
 }
 const files = [];
+const icons = new Set([web+'/favicon.ico', web+'/icons/red-mii-racquet.svg']);
 function inspect(dir) {
   for (const entry of fs.readdirSync(dir, {withFileTypes:true})) {
     const file = dir + '/' + entry.name;
     if (entry.isSymbolicLink() || entry.name.startsWith('.')) throw new Error('Links and hidden files are forbidden');
     if (entry.isDirectory()) inspect(file);
-    else if (entry.isFile() && /\.(html|js|css|webmanifest|png|json|task|glb|wasm|data|tflite|binarypb)$/.test(file)) {
+    else if (entry.isFile() && (icons.has(file) || /\.(html|js|css|webmanifest|png|json|task|glb|wasm|data|tflite|binarypb)$/.test(file))) {
       files.push(file.slice(web.length));
     } else throw new Error('Unexpected content in web directory');
   }
