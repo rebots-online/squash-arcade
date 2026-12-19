@@ -222,6 +222,12 @@ export function attachAthlete(actor,side) {
       rig[key+'Pivot']=actor.parts[key]=part.end;
     }
   }
+  rig.legs = rig.limbs.filter(part => !part.arm);
+  for (const leg of rig.legs) {
+    leg.home = new T.Vector3();
+    leg.takeoff = new T.Vector3();
+    leg.target = new T.Vector3();
+  }
   const shade = shape(model,new T.CircleGeometry(1,32),new T.MeshBasicMaterial({
     color:0x11182c, transparent:true, opacity:.21, depthWrite:false
   }),0,.006,0);
@@ -231,11 +237,112 @@ export function attachAthlete(actor,side) {
   finishPose(actor);
 }
 
-export function finishPose(actor) {
-  if(!actor.rig)return;
-  for(const part of actor.rig.limbs) solve(part,actor.model);
+// Hold support shoes in court coordinates. The engine writes final yaw after
+// animate(), so convert anchors to the final local frame again in finishPose.
+function placeShoe(actor, leg) {
+  const {end, anchor, sign} = leg;
+  const yaw = actor.root.rotation.y;
+  const c = Math.cos(yaw), s = Math.sin(yaw);
+  const x = anchor.x - actor.pos.x, z = anchor.z - actor.pos.z;
+  end.position.set(c*x - s*z, .082 + anchor.y, s*x + c*z);
+  end.rotation.y = sign*.16 + T.MathUtils.clamp(Math.atan2(
+    Math.sin(leg.heading-yaw), Math.cos(leg.heading-yaw)), -.59, .59);
 }
 
+function footwork(actor, dt, run, load) {
+  const rig = actor.rig;
+  const yaw = actor.root.rotation.y, c = Math.cos(yaw), s = Math.sin(yaw);
+  const speed = Math.hypot(actor.vel.x, actor.vel.z);
+  // One step spans about half a metre at speed. Shorten ground contact
+  // at sprint pace and retain a brief flight phase between foot strikes.
+  const period = Math.max(.25, .54 - speed*.062);
+  const travel = Math.min(.31, speed * period * .20);
+  const legs = rig.legs;
+  let settling = false;
+  for (const leg of legs) {
+    const x = leg.sign * (.226 - .056*run + .045*load);
+    const z = leg.sign * (.065 - .05*run);
+    leg.home.set(actor.pos.x + c*x + s*z, 0, actor.pos.z - s*x + c*z);
+    if (!leg.anchor || leg.anchor.distanceTo(leg.home) > 1.2) {
+      leg.anchor = leg.home.clone();
+      leg.heading = yaw;
+      leg.airborne = false;
+    }
+    if (leg.airborne || leg.anchor.distanceTo(leg.home) > .085) settling = true;
+  }
+  if (speed > .12 || settling) rig.stride += dt * Math.PI * 2 / period;
+  for (const leg of legs) {
+    const phase = (rig.stride/(2*Math.PI) + (leg.sign > 0 ? .5 : 0)) % 1;
+    const swing = .43 + run*.13;
+    const u = phase/swing;
+    const needsStep = speed > .12 || leg.anchor.distanceTo(leg.home) > .085;
+    if (u < 1 && (leg.airborne || needsStep)) {
+      if (!leg.airborne) {
+        leg.takeoff.copy(leg.anchor);
+        leg.airborne = true;
+      }
+      const lift = Math.sin(Math.PI*u);
+      leg.target.copy(leg.home).addScaledVector(actor.vel, travel / Math.max(.01,speed));
+      leg.target.y = 0;
+      leg.anchor.lerpVectors(leg.takeoff, leg.target, u*u*(3-2*u));
+      leg.anchor.y = (.055 + .108*run)*lift*lift;
+      leg.heading += Math.atan2(Math.sin(yaw-leg.heading), Math.cos(yaw-leg.heading)) * u;
+      leg.end.rotation.x = run*.32*Math.sin(2*Math.PI*u);
+    } else {
+      leg.anchor.y = 0;
+      leg.airborne = false;
+      leg.end.rotation.x = 0;
+    }
+    placeShoe(actor,leg);
+  }
+}
+
+export function finishPose(actor) {
+  const rig=actor.rig;
+  if(!rig)return;
+  const phase = actor.strokeMotion?.phase;
+  const hip = rig.hipPivot;
+  // Carry the chest toward a wide or low grip before extending the elbow.
+  // Only the presentation skeleton moves; racket and root remain untouched.
+  const dominantSign = actor.handedness === 'left' ? 1 : -1;
+  const striking = rig.limbs.find(part => part.arm && part.sign === dominantSign);
+  if (actor.racketPivot && actor.racketKinematics && rig.legs[0].anchor) {
+    actor.model.worldToLocal(striking.top.getWorldPosition(start));
+    direction.subVectors(striking.end.position,start);
+    const extension = Math.min(.15, Math.max(0,direction.length()-.654));
+    direction.normalize().multiplyScalar(extension);
+    hip.position.x += direction.x*.54;
+    hip.position.z += direction.z*.54;
+    hip.position.y += Math.min(.035,direction.y*.71);
+    hip.rotation.x += direction.z*.88;
+    hip.rotation.z -= direction.x*.88;
+  }
+  for (const leg of rig.legs) {
+    // Dedicated stroke choreography owns both steps during contact/recovery.
+    if (leg.anchor && phase !== 'swing' && phase !== 'recover') placeShoe(actor,leg);
+    const foot = leg.end.position;
+    const x = hip.position.x + .099*leg.sign;
+    const z = hip.position.z;
+    const distance = Math.hypot(foot.x-x, foot.z-z);
+    // Stop a stranded foot stretching the trailing knee during hard cuts.
+    const limit = Math.sqrt(Math.max(.08,.88**2 - (hip.position.y-foot.y)**2));
+    if (distance > limit) {
+      foot.x = x + (foot.x-x)*limit/distance;
+      foot.z = z + (foot.z-z)*limit/distance;
+    }
+  }
+  for (const part of rig.limbs) {
+    if (part.arm && part !== striking && actor.freeHandPose) {
+      // Free arm counter-swings while the grip stays on the game racket.
+      actor.model.worldToLocal(part.top.getWorldPosition(start));
+      part.end.position.copy(actor.freeHandPose);
+      part.end.position.z += rig.counterSwing || 0;
+      direction.subVectors(part.end.position,start).clampLength(0,.661);
+      part.end.position.copy(start).add(direction);
+    }
+    solve(part,actor.model);
+  }
+}
 export class AthleteMotion {
   triggerPointReaction(actor,outcome) {
     if(actor.rig) actor.rig.reaction=outcome==='win'?1:-1;
@@ -252,23 +359,31 @@ export class AthleteMotion {
     const head=actor.parts.head;
     if(head.userData.skinColor)rig.kit.skin.color.set(head.userData.skinColor);
     const speed=Math.hypot(actor.vel.x,actor.vel.z);
-    const run=Math.min(1,speed/3);
-    rig.stride+=dt*Math.min(21,speed*5.2);
+    const blend=1-Math.exp(-dt*13);
+    const run=rig.run=T.MathUtils.lerp(rig.run || 0, Math.min(1,speed/3.8),blend);
+    const brake=Math.max(0,run-Math.min(1,speed/3.8));
     const reaction=Math.sin(rig.reaction*Math.PI);
     rig.reaction-=Math.sign(rig.reaction)*Math.min(dt,Math.abs(rig.reaction));
-    const bounce=.026*run*Math.cos(2*rig.stride)+.007*Math.sin(t*3.2);
-    const hip=rig.hipPivot;
-    hip.position.set(.024*run*Math.sin(rig.stride),.89+bounce-.043*run+.035*reaction,0);
-    hip.rotation.set(.14+.14*run-.13*reaction,.13*run*Math.sin(rig.stride),actor.vel.x*-.021);
-    for(const {arm,sign,end} of rig.limbs) {
-      if(arm)continue;
-      const step=sign*Math.sin(rig.stride);
-      const lift=Math.max(0,sign*Math.cos(rig.stride))*run;
-      end.position.set(sign*.204-step*actor.vel.x*.048,.082+lift*.133,sign*.067-step*actor.vel.z*.052);
-      end.rotation.set(lift*.32,sign*.17,0);
-    }
     direction.copy(ball.pos);
     actor.root.worldToLocal(direction);
+    const phase=actor.strokeMotion?.phase;
+    const committed=phase==='swing' || phase==='recover';
+    const low=1-T.MathUtils.smoothstep(direction.y,.23,1.26);
+    const reach=committed ? 1 : actor.strokeMotion?.prepareWeight || 0;
+    const load=rig.load=T.MathUtils.lerp(rig.load || 0, reach*(.38+.62*low),blend);
+    footwork(actor,dt,run,load);
+    const lane=T.MathUtils.clamp(direction.x,-1,1);
+    const heading=actor.root.rotation.y;
+    const lateral=(Math.cos(heading)*actor.vel.x-Math.sin(heading)*actor.vel.z)/Math.max(3,speed);
+    const forward=(Math.sin(heading)*actor.vel.x+Math.cos(heading)*actor.vel.z)/Math.max(3,speed);
+    const drive=run*Math.sin(rig.stride);
+    const bounce=.024*run*Math.cos(2*rig.stride)+.005*Math.sin(t*3.2);
+    const hip=rig.hipPivot;
+    hip.position.set(-.032*drive+.074*lane*load,.847+bounce-.038*run-.097*load-.06*brake+.046*reaction,
+      -.043+.046*forward+.065*load);
+    hip.rotation.set(.21+.11*forward+.23*load-.18*reaction,
+      .14*drive+.13*lane*load,-.115*lateral-.14*lane*load+.032*drive);
+    rig.counterSwing=(actor.handedness==='left' ? -1 : 1)*drive*.155*(1-reach);
     const yaw=T.MathUtils.clamp(Math.atan2(direction.x,Math.max(.7,direction.z)),-1,1);
     head.rotation.y=T.MathUtils.lerp(head.rotation.y,yaw,1-Math.exp(-dt*10));
     rig.expressionTime=Math.max(0,rig.expressionTime-dt);
