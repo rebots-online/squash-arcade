@@ -2962,6 +2962,7 @@ export class ArgonTennisEngine {
     this._updateLetAdvisoryUI(false);
     const serveExec = this.shotController.computeServeExecution({
       actor,
+      contactPos: this.ball.pos,
       serviceSide: this.score.serviceSide || 'right',
       inputEvent: evt,
       params: this.tuningStore.params
