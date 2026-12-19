@@ -501,7 +501,7 @@ export class ArgonTennisEngine {
     this.pendingPointOutcome = null;
     for (const type of ['keydown','keyup','pointerdown','pointerup','pointercancel','click']) {
       window.addEventListener(type, event => {
-        if (this.arcadeBriefing?.active || event.target?.closest?.('#title-modal, #btn-mobile-menu, #btn-sound-gate')) return;
+        if (this.arcadeBriefing?.active || event.target?.closest?.('#title-modal, #btn-mobile-menu, #btn-players, .portrait-studio, #btn-sound-gate')) return;
         const result=this.pointPresentation.input(event);
         if(result.consume){event.preventDefault();event.stopImmediatePropagation();}
         if(result.skip) this._finishPointPresentation();
