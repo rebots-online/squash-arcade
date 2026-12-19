@@ -53,11 +53,19 @@ if (!SURGE_LOGIN || !SURGE_TOKEN) throw new Error('Missing Surge credentials');
 console.log(`Publishing v${version} to https://${domain}/`);
 const env = {...process.env, SURGE_LOGIN, SURGE_TOKEN};
 if (env.HTTPS_PROXY || env.https_proxy) env.NODE_USE_ENV_PROXY ??= '1';
-const result = spawnSync('surge', ['--project', path.resolve(web), '--domain', domain], {
-  stdio:'ignore', timeout:300000, env
-});
-if (result.error?.code === 'ENOENT') throw new Error('Install the Surge CLI on PATH');
-if (result.status !== 0) throw new Error('Surge publication failed. Check connectivity and deployment permissions.');
+// Surge writes .surge/ and CNAME during publication. Isolate those files
+// from later deployments and Tauri's embedded copy of this release.
+const upload = fs.mkdtempSync(path.join(os.tmpdir(), 'squash-surge-'));
+try {
+  fs.cpSync(web, upload, { recursive: true });
+  const result = spawnSync('surge', ['--project', upload, '--domain', domain], {
+    cwd:upload, stdio:'ignore', timeout:300000, env
+  });
+  if (result.error?.code === 'ENOENT') throw new Error('Install the Surge CLI on PATH');
+  if (result.status !== 0) throw new Error('Surge publication failed. Check connectivity and deployment permissions.');
+} finally {
+  fs.rmSync(upload, { recursive:true, force:true });
+}
 
 function matches(resource, expected) {
   const url = `https://${domain}/${resource}?release=${version}`;
