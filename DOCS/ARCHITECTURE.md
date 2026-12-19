@@ -458,3 +458,9 @@ From master c4fe075, preserve court, simulation, scoring, controls and networkin
 
 ## Linux GPG runtime compatibility
 The original AppDir has libgcrypt.so.20 but delegates libgpg-error.so.0 to the host. The Debian 13 builder satisfies gpgrt_add_post_log_func and masks a failure on older distributions. Keep the two libraries together inside the AppDir, select the packaged pair before inherited library paths and verify resolution with an older host library first in the inherited search path. Preserve the installed system libraries. Build a fresh Linux release via build_all.sh and retain the earlier files.
+
+### On-court likeness and motion
+
+The player reference governs body proportions and movement. Keep the court, simulated positions, racket contact, camera, point rules and shot selection independent of the rendered body. The character brief on the anatomical prototype branch (7edeefc) distinguishes procedural players from a scanned and skinned human model.
+
+The default portraits are fictional adults generated for this edition. Each half of players.png has its own 478 landmarks in players.json. The shared head generator uses those points or a local portrait in the game and in Players. The rig uses shaped limb segments with a procedural jersey and shoe anchors in court coordinates. It approximates skin, hair and clothing and lacks continuous skin deformation, cloth simulation and individual expression capture. Verify at rally distance and in motion as well as checking the face editor.

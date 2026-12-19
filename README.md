@@ -10,9 +10,9 @@ Open [squash.robin.mba](https://squash.robin.mba/). The court starts a live exhi
 
 ## Play with your face
 
-1. Open **Menu** and select **Add P1 face** or **Add P2 face**.
+1. Open **Players** and select **Change face** under either athlete.
 2. Choose **Use camera** and **Take photo**, or **Upload photo** with a JPEG, PNG or WebP up to 20 MB.
-3. Face forward in even light. Center your face inside the oval with the zoom and position sliders. Select **Use face**, then start a match.
+3. Face forward in even light. Center your face inside the oval with the zoom and position sliders. Select **Use face**. Inspect the head from different angles, then close Players to return to the rally.
 4. Use **Edit** to replace or remove the portrait. Reloading clears both slots.
 
 The still camera closes after capture. The game uses a separate camera session for optional motion controls. Photos stay in this tab. Only the local view shows them. No account or photo upload service is involved.
