@@ -41,6 +41,22 @@ export function renderAllHudMiiAvatars() {
   if (!card || mounted) return;
   mounted = true;
   void import('./portraits.css');
+  const players = document.createElement('button');
+  players.type = 'button';
+  players.id = 'btn-players';
+  players.className = 'hud-tactical-pill';
+  players.textContent = 'Players';
+  players.setAttribute('aria-haspopup', 'dialog');
+  players.onclick = async () => {
+    players.disabled = true;
+    try {
+      const { showPlayers } = await import('./player_gallery.js');
+      showPlayers(openStudio);
+    } finally {
+      players.disabled = false;
+    }
+  };
+  document.getElementById('btn-mobile-menu')?.before(players);
   const row = document.createElement('div');
   row.className = 'portrait-row';
   card.after(row);
@@ -59,7 +75,7 @@ export function renderAllHudMiiAvatars() {
   }
 }
 
-function openStudio(slot) {
+function openStudio(slot, parent = document.getElementById('title-modal')) {
   const dialog = document.createElement('dialog');
   dialog.className = 'portrait-studio';
   dialog.setAttribute('aria-labelledby', 'portrait-title');
@@ -86,7 +102,7 @@ function openStudio(slot) {
     <div class="portrait-pair">
       <button data-remove>Remove face</button><button data-apply disabled>Use face</button>
     </div>`;
-  document.getElementById('title-modal').append(dialog);
+  parent.append(dialog);
   const find = selector => dialog.querySelector(selector);
   const video = find('video');
   const preview = find('canvas');
