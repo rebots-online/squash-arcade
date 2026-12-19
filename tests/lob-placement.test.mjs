@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Vector3 } from 'three';
+import { engineFixture } from './engine-fixture.mjs';
 import { BallPhysics } from '../src/squash/BallPhysics.js';
 import { ShotController, SQUASH_SHOT_TYPES } from '../src/squash/ShotController.js';
 import { COURT_SPECS as court } from '../src/squash/CourtGeometry.js';
@@ -68,3 +69,36 @@ test('a neutral lob selects the corner away from the receiver', () => {
     }
   }
 });
+
+for (const sign of [-1, 1]) {
+  const side = sign < 0 ? 'left' : 'right';
+  for (const y of [1.05, 1.6, 2.02]) {
+    test('lob serve from ' + side + ' at ' + y + ' m lands in opposite quarter', () => {
+      const e = engineFixture();
+      e.phase = 'SERVE_STANCE';
+      e.pointToken = 1;
+      e.serveReadySec = .25;
+      e.score.server = 'player';
+      e.score.serviceSide = side;
+      e.player.pos.set(sign * 1.85, 0, 1.51);
+      e.player.targetPos.copy(e.player.pos);
+      e.opponent.pos.set(-sign * 1.45, 0, 1.915);
+      e.opponent.targetPos.copy(e.opponent.pos);
+      e._projectToScreen = () => null;
+      e.hud.showTimingPopup = () => {};
+      e._startServeToss(e.player);
+      assert.equal(e.phase, 'SERVE_TOSS');
+      e.ball.pos.y = y;
+      const contact = new Vector3(sign * 2.1, y, 1.29);
+      assert.ok(contact.distanceTo(e.ball.pos) < 1e-6);
+      e._executeServeHit(e.player, { shotType: 'lob' });
+      assert.equal(e.phase, 'RALLY');
+      assert.ok(contact.distanceTo(e.ball.pos) < 1e-6);
+      const { events, firstFloorBouncePos: landing } = BallPhysics.simulateTrajectory(e.ball, params);
+      assert.equal(events[0].surface, 'front_wall');
+      assert.ok(events[0].pos.y > court.SERVICE_LINE_Y && events[0].pos.y < court.FRONT_WALL_OUT_Y);
+      assert.ok(!events.some(event => event.isOut || event.isTin));
+      assert.ok(landing && landing.x * sign < 0 && landing.z > court.SHORT_LINE_Z);
+    });
+  }
+}
