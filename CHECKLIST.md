@@ -1,5 +1,6 @@
 # Squash Arcade — approved independent implementation checklist
 
+> **Next Squash Arcade session** — At the beginning, ask Robin once, “Did you find a squash video or audio clip we can use for racquet hits and court sounds?” Mark this reminder complete after asking.
 Architecture: DOCS/ARCHITECTURE.md v2.7.0. User approved initial implementation on 2026-10-21; later requests are identified per item. Initial baseline: GitHub 7b1df9b. Historical tasks and operator gates remain in DOCS/HISTORY/CHECKLIST-before-smart-volleys.md; no older pending roadmap is silently included.
 
 Four states: `[ ]` unstarted -> `[/]` undertaking -> `[X]` implemented with verification -> `✅` independently semantically validated. AP1–4 adopted; AP5 remains draft. No test-only sibling task and no external live service in coder Accept.
