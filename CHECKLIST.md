@@ -229,3 +229,7 @@ Package validation is separate from build automation. See [portrait verification
 ## Camera crop and lob placement
 - [x] Drag the crop with a pointer and confirm the selected player's live texture survives reopening Players.
 - [x] Compare legal straight and cross-court first bounces and test both service boxes using live toss positions.
+
+## Approach, recovery and racquet sound
+- [x] Check movement from the T to either rear corner and either side wall. In a 65-second Chromium demo simulation, 0 of 273 fast rear approach frames faced against travel. Full rear approaches showed alternating strides into a side-on plant. Redirects vary in step count and extreme reaches can still slide.
+- [x] Replace pitched hit effects with speed- and stroke-dependent rubber and string synthesis. Verify output, decay and mute routing. No personal recordings included.
