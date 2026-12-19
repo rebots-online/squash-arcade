@@ -12,7 +12,14 @@ const match = /^(\d+)\.(\d+)\.(\d+)$/.exec(canonical);
 if (!match) {
   throw new Error('version.txt must contain exactly MAJOR.MINOR.BUILD using three nonnegative integers.');
 }
-const [major, minor, previousBuild] = match.slice(1).map(Number);
+const [major, localMinor, previousBuild] = match.slice(1).map(Number);
+// A domain migration may replace a release from a newer branch.
+const floor = process.env.SQUASH_VERSION_FLOOR ?? canonical;
+const floorMatch = /^v?(\d+)\.(\d+)\.(\d{5})$/.exec(floor);
+if (!floorMatch || Number(floorMatch[1]) !== major) {
+  throw new Error('SQUASH_VERSION_FLOOR must be a release stamp with the same major version.');
+}
+const minor = Math.max(localMinor, Number(floorMatch[2]));
 if (![major, minor, previousBuild, minor + 1].every(Number.isSafeInteger)) {
   throw new Error('version.txt components and the next MINOR must be safe integers; correct the canonical version before building.');
 }
