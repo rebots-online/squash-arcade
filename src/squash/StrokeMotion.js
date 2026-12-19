@@ -33,6 +33,14 @@ function motionFor(actor) {
 
 function effectiveSide(actor, ball, handedness, inputEvent = {}) {
   const k = actor.racketKinematics;
+  // An incoming diagonal can still be inside the runner when the windup
+  // starts. Use its projected contact side for a committed wall approach.
+  const wall = actor.rig?.gait?.wall;
+  if (wall && actor.rig.gait.arrived && inputEvent.side !== 'overhead' &&
+      inputEvent.shotType !== 'smash' && k?.swingSide !== 'overhead' &&
+      (ball.pos.x + .10*ball.vel.x) * wall > 1.65) {
+    return wall * (handedness === 'left' ? -1 : 1) > 0 ? 'forehand' : 'backhand';
+  }
   if (k?.swingActive && ['forehand', 'backhand', 'overhead'].includes(k.swingSide)) {
     return k.swingSide;
   }
@@ -130,6 +138,14 @@ export class StrokeMotion {
       const advance = (motion.leadStartWorld.x-actor.pos.x)*side;
       motion.leadPlantWorld.x = clamp(actor.pos.x+side*Math.max(.33,advance),-3.06,3.06);
       motion.leadPlantWorld.y = actor.pos.y+.082;
+      // Complete a shortened plant after a staged arrival at the back glass.
+      // Inertia can otherwise strand the support shoe ahead of the lead.
+      if (motion.supportPlantWorld) {
+        motion.leadPlantWorld.z = Math.max(COURT_SPECS.FRONT_WALL_Z+.18,
+          Math.min(motion.leadPlantWorld.z,motion.supportPlantWorld.z-.28));
+        motion.supportPlantWorld.y = actor.pos.y+.082;
+      }
+      if (actor.racketKinematics?.swingActive) actor.racketKinematics.swingSide = motion.side;
     }
     motion.stepTargetWorld = actor.pos.clone();
     motion.stepTargetWorld.z = clamp(actor.pos.z - 0.28, COURT_SPECS.FRONT_WALL_Z + 0.65, COURT_SPECS.BACK_WALL_Z - 0.34);

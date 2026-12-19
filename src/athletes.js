@@ -281,12 +281,16 @@ function footwork(actor, dt, run, load, ball) {
   }
   if (moving && (!gait.moving || cut)) {
     gait.distance = 0;
-    gait.path = remaining + moved;
+    // Staging advances a temporary target before revealing the deep
+    // intercept. Reserve room for the second stride, never change feet
+    // midway through the first when that temporary target is replaced.
+    gait.deep = !!(receiving && actor._stagedApproach && tz > .6 && targetPos.z > 2.6);
+    gait.path = gait.deep ? Math.hypot(2.72*Math.sign(targetPos.x)-pos.x,4.45-pos.z) : remaining + moved;
     gait.index = -1;
     gait.moving = true;
     gait.arrived = false;
     gait.side = Math.sign(Math.abs(tx) > .12 ? tx : vx) || 1;
-    gait.steps = Math.max(1, Math.ceil(gait.path/1.55));
+    gait.steps = Math.max(gait.deep ? 3 : 1, Math.ceil(gait.path/1.55));
     gait.lead = gait.side;
   }
   if (moving) {
@@ -300,13 +304,15 @@ function footwork(actor, dt, run, load, ball) {
     }
   }
   const travelling = gait.moving && !swinging;
-  const closing = travelling && receiving && remaining < 1.35 && !actor._stagedApproach;
+  const enteringWall = receiving && Math.abs(pos.x) > 1.7 && gait.side*pos.x > 0;
+  const closing = travelling && receiving && remaining < 1.35 && (!actor._stagedApproach || enteringWall);
+  gait.wall = enteringWall && (gait.arrived || closing) ? gait.side : 0;
   const loaded = motion?.phase === 'prepare' && motion.side !== 'overhead';
-  const wall = loaded ? (motion.leadFoot === 'left' ? 1 : -1) : gait.side;
+  const wall = gait.wall || (loaded ? (motion.leadFoot === 'left' ? 1 : -1) : gait.side);
   const ready = Math.PI - Math.atan2(ball.pos.x-pos.x,3.5)*.28;
   let facing = ready;
   if (travelling) facing = Math.atan2(gait.fx,gait.fz);
-  const turn = closing ? 1-smoothstep(remaining,.18,1.35) : 0;
+  const turn = gait.wall && gait.arrived ? 1 : closing ? 1-smoothstep(remaining,.18,1.35) : 0;
   const windup = loaded ? motion.prepareWeight * (travelling ? 1-smoothstep(remaining,.35,1.5) : 1) : 0;
   const toward = (a,b,w) => a + Math.atan2(Math.sin(b-a),Math.cos(b-a))*w;
   if (turn || windup) facing = toward(facing,wall*Math.PI/2,Math.max(turn,windup));
@@ -320,8 +326,7 @@ function footwork(actor, dt, run, load, ball) {
   const index = travelling ? Math.min(gait.steps-1,Math.floor(progress)) : -1;
   if (travelling && index !== gait.index) {
     gait.index = index;
-    const last = index === gait.steps-1;
-    gait.swing = last && closing ? wall : gait.lead * ((gait.steps-index)%2 ? 1 : -1);
+    gait.swing = index === 0 ? gait.lead * (gait.steps%2 ? 1 : -1) : -gait.swing;
     gait.fraction = 0;
     for (const leg of rig.legs) if (leg.anchor) leg.takeoff.copy(leg.anchor);
   }
@@ -350,7 +355,7 @@ function footwork(actor, dt, run, load, ball) {
       // shoe stays anchored until the next transfer.
       leg.target.copy(leg.home);
       leg.target.x += reach*(final ? wall : gait.fx);
-      leg.target.z += reach*(final ? -.22 : gait.fz);
+      leg.target.z += reach*(final ? -.67 : gait.fz);
       leg.target.x = clamp(leg.target.x,-3.06,3.06);
       leg.target.z = clamp(leg.target.z,-4.70,4.70);
       const lift = Math.sin(Math.PI*u);
