@@ -464,3 +464,11 @@ The original AppDir has libgcrypt.so.20 but delegates libgpg-error.so.0 to the h
 The player reference governs body proportions and movement. Keep the court, simulated positions, racket contact, camera, point rules and shot selection independent of the rendered body. The character brief on the anatomical prototype branch (7edeefc) distinguishes procedural players from a scanned and skinned human model.
 
 The default portraits are fictional adults generated for this edition. Each half of players.png has its own 478 landmarks in players.json. The shared head generator uses those points or a local portrait in the game and in Players. The rig uses shaped limb segments with a procedural jersey and shoe anchors in court coordinates. It approximates skin, hair and clothing and lacks continuous skin deformation, cloth simulation and individual expression capture. Verify at rally distance and in motion as well as checking the face editor.
+
+### Portrait application
+
+Drag the captured photo or upload directly within the oval. The editor snapshots the crop into a separate canvas at confirmation. The live player has a single opaque head surface with a feathered photo texture. The gallery copies the active player's mesh and texture pixels and owns its GPU resources. Only a matching live texture can trigger the applied message. The tab owns the image until removal or reload.
+
+### Lob placement
+
+For an ordinary rally lob, solve from the actual ball position, with a shared first-bounce target 0.675 m inside the rear glass and 0.45 m inside the chosen side wall. Account for the extra distance of a cross-court lob. Check the flight using BallPhysics at the existing fixed step. The ball should drop from high behind the service box before touching the rear glass. Explicit aiming selects the side. Neutral input favours space away from the receiver. A lob serve starts at the live toss position, clears the service line and targets the opposite rear quarter. Intentional AI mistakes and interceptions can change the outcome.

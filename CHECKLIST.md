@@ -225,3 +225,7 @@ Package validation is separate from build automation. See [portrait verification
 ## Athlete presentation
 - [x] Verify starter faces, upload, simulated camera, human proportions and planted steps in the existing game. See [web frames](DOCS/VERIFICATION/athletes-v1.20.06178/README.md).
 - [ ] Match the live-action player reference through extreme reaches and close-up movement. Current procedurally assembled joints remain visible.
+
+## Camera crop and lob placement
+- [x] Drag the crop with a pointer and confirm the selected player's live texture survives reopening Players.
+- [x] Compare legal straight and cross-court first bounces and test both service boxes using live toss positions.
