@@ -221,3 +221,7 @@ Package validation is separate from build automation. See [portrait verification
 
 ## Walk-up web release
 - [x] Publish the avatar edition to squash.robin.mba before native packaging, verify the live web files and exercise touch and keyboard influence.
+
+## Athlete presentation
+- [x] Verify starter faces, upload, simulated camera, human proportions and planted steps in the existing game. See [web frames](DOCS/VERIFICATION/athletes-v1.20.06178/README.md).
+- [ ] Match the live-action player reference through extreme reaches and close-up movement. Current procedurally assembled joints remain visible.
