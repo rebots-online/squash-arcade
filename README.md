@@ -2,7 +2,11 @@
 
 Copyright (C)2026 Robin L. M. Cheung, MBA. All rights reserved.
 
-This branch keeps the browser game from c4fe0756 and independently implements the athletes, spectators and portrait editor. Existing HUD import names remain for compatibility. See [related squash development](DOCS/RELATED-SQUASH.md) and the [original gameplay guide](DOCS/BASELINE-README.md). The original deployment instructions and production domains belong to the baseline.
+This branch keeps the browser game from c4fe0756 and independently implements the athletes, spectators and portrait editor. Existing HUD import names remain for compatibility. See [related squash development](DOCS/RELATED-SQUASH.md) and the [original gameplay guide](DOCS/BASELINE-README.md). The original deployment instructions in the baseline guide are historical.
+
+## Play immediately
+
+Open [squash.robin.mba](https://squash.robin.mba/). The court starts a live exhibition automatically. Tap a shot along the bottom or press **1–5** to influence play. Leave the controls alone and the rally continues. No installation, account, camera or setup is required.
 
 ## Play with your face
 
@@ -21,7 +25,7 @@ Extract the web ZIP from the version directory under dist. In the extracted fold
 
 ## Develop
 
-Use Node 24 and npm. Run `npm install`, then `npm run dev`. Check with `npm run lint` and `node --test tests/*.test.mjs`. Run `./build_all.sh web` for the stamped web folder and ZIP. Run `./build_all.sh` for native targets with Tauri 2, Rust, platform toolchains and signing configuration available. Verify individual outputs before distributing them. The original package deploy command targets the upstream site and should not be used for this edition.
+Use Node 24 and npm. Run `npm install`, then `npm run dev`. Check with `npm run lint` and `node --test tests/*.test.mjs`. Run `./build_all.sh web` for the stamped web folder and ZIP. Run `./build_all.sh` for native targets with Tauri 2, Rust, platform toolchains and signing configuration available. Verify individual outputs before distributing them. Both commands publish the stamped web folder to https://squash.robin.mba/ and verify the homepage and deployment metadata before native packaging. Install the Surge CLI on PATH and curl. See [hosting credentials](DOCS/HOSTING-CREDENTIALS.md) for account configuration. Use `npm run deploy` to retry the same release without stamping again. Use `SQUASH_OFFLINE=1 ./build_all.sh web` for local-only packaging. Preflight and resume do not publish.
 
 ## Build and recover a release
 
