@@ -64,6 +64,7 @@ function plantPivot(pivot, worldPosition) {
 /** Physics owns contact timing; this layer changes articulated poses, never positions of game bodies. */
 export class StrokeMotion {
   static readyYaw(actor, ball) {
+    if (actor.rig?.gait && ball?.inPlay) return actor.rig.gait.yaw;
     return FORWARD_YAW - Math.atan2((ball?.pos.x ?? actor.pos.x) - actor.pos.x, 3.5) * 0.28;
   }
 
@@ -85,7 +86,7 @@ export class StrokeMotion {
     const targetYaw = motion.side === 'overhead'
       ? ordinaryYaw
       : mixAngle(ordinaryYaw, FORWARD_YAW + stanceSign(motion) * Math.PI / 2, motion.prepareWeight);
-    motion.yawRad = mixAngle(motion.yawRad, targetYaw, blend);
+    motion.yawRad = actor.rig?.gait?.yaw ?? mixAngle(motion.yawRad, targetYaw, blend);
   }
 
   static request(actor, { ball, inputEvent = {}, prepSnapshot = {}, isAuto = false,
@@ -119,6 +120,17 @@ export class StrokeMotion {
     motion.leadStartWorld = lead?.getWorldPosition(new THREE.Vector3()) ?? null;
     motion.leadPlantWorld = motion.leadStartWorld?.clone().add(new THREE.Vector3(0, 0, -0.28)) ?? null;
     motion.supportPlantWorld = support?.getWorldPosition(new THREE.Vector3()) ?? null;
+    // A completed approach has already paid for the lead step. Keep that
+    // landing through contact instead of replaying a second 28 cm hop.
+    const gait = actor.rig?.gait;
+    motion.entered = !!(gait?.arrived && motion.side !== 'overhead' && motion.leadStartWorld);
+    if (motion.entered) {
+      const side = motion.leadFoot === 'left' ? 1 : -1;
+      motion.leadPlantWorld.copy(motion.leadStartWorld);
+      const advance = (motion.leadStartWorld.x-actor.pos.x)*side;
+      motion.leadPlantWorld.x = clamp(actor.pos.x+side*Math.max(.33,advance),-3.06,3.06);
+      motion.leadPlantWorld.y = actor.pos.y+.082;
+    }
     motion.stepTargetWorld = actor.pos.clone();
     motion.stepTargetWorld.z = clamp(actor.pos.z - 0.28, COURT_SPECS.FRONT_WALL_Z + 0.65, COURT_SPECS.BACK_WALL_Z - 0.34);
     motion.stepTargetWorld.x = clamp(actor.pos.x, COURT_SPECS.LEFT_WALL_X + 0.40, COURT_SPECS.RIGHT_WALL_X - 0.40);
@@ -181,6 +193,7 @@ export class StrokeMotion {
   static applyPose(actor, ball) {
     const motion = motionFor(actor);
     if (motion.phase === 'idle') return false;
+    if (motion.phase === 'prepare' && actor.rig?.gait) motion.yawRad = actor.rig.gait.yaw;
     const active = motion.phase === 'swing' || motion.phase === 'recover';
     const recovery = motion.phase === 'recover'
       ? smooth((motion.elapsedSec - motion.contactDelaySec - motion.followThroughSec) / motion.recoverSec) : 0;
@@ -209,7 +222,7 @@ export class StrokeMotion {
       if (lead && motion.leadStartWorld) {
         const ordinary = lead.getWorldPosition(new THREE.Vector3());
         const desired = new THREE.Vector3().lerpVectors(motion.leadStartWorld, motion.leadPlantWorld, smooth(u));
-        desired.y += Math.sin(Math.PI * u) * 0.10;
+        if (!motion.entered) desired.y += Math.sin(Math.PI * u) * 0.10;
         plantPivot(lead, desired.lerp(ordinary, recovery));
       }
       if (support && motion.supportPlantWorld) {
