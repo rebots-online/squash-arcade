@@ -1,0 +1,13 @@
+import{S,O as x,H as k,D as b,W as M,c as P,M as g,C as q,a as v,b as A,d as D}from"./index-BToQW-DE.js";function T(w){const a=document.createElement("dialog");a.className="portrait-studio player-gallery",a.setAttribute("aria-labelledby","gallery-title"),a.innerHTML=`
+    <header><h2 id="gallery-title">Players</h2><button data-close aria-label="Close players">×</button></header>
+    <p>Take a photo or upload one to see your face on court.</p>
+    <div class="gallery-stage">
+      <canvas aria-label="Three-dimensional portraits of players one and two"></canvas>
+      <span>Player 1</span><span>Player 2</span>
+    </div>
+    <div class="portrait-pair">
+      <button aria-label="Change Player 1 face">Change face</button>
+      <button aria-label="Change Player 2 face">Change face</button>
+    </div>
+    <label>Turn heads<input type="range" min="-80" max="80" value="0"></label>
+    <p class="portrait-note">Your photos stay in this tab. Reload to clear both portraits.</p>`,a.onkeydown=a.onkeyup=e=>e.stopPropagation(),a.querySelector("[data-close]").onclick=()=>a.close(),a.querySelectorAll(".portrait-pair button").forEach((e,t)=>{e.onclick=()=>w(t?"p2":"p1",document.body)}),document.body.append(a),a.showModal();const C=a.querySelector("canvas"),n=a.querySelector("input"),o=new S,p=new x(-.34,.34,.17,-.17,.01,2);p.position.z=1,o.add(new k(16774897,15003647,1.55));const u=new b(16773084,1.8);u.position.set(2,3,4);const h=new b(12316415,3);h.position.set(-2,1,-2),o.add(u,h);let r;try{r=new M({canvas:C,alpha:!0,antialias:!0})}catch{a.querySelector(".gallery-stage").replaceChildren("3D preview unavailable on this device."),n.parentElement.hidden=!0,a.onclose=()=>a.remove();return}r.setSize(1120,560,!1);const s=["p1","p2"].map((e,t)=>{const l=P(e),i=t?.17:-.17;l.position.set(i,.008,0);const c=new g(new q(.044,.058,.1,32),new v);c.position.set(i,-.116,-.016);const d=new g(new A(1,40,24),new v({color:t?2128613:14304063}));return d.position.set(i,-.196,-.008),d.scale.set(.16,.067,.108),o.add(l,c,d),{head:l,neck:c,last:null}});let f,y;function m(){if(a.open&&(f=requestAnimationFrame(m),!(y===n.value&&s.every(e=>e.last===e.head.children[0])))){y=n.value;for(const e of s)e.last=e.head.children[0],e.head.rotation.y=D.degToRad(n.valueAsNumber),e.neck.material.color.copy(e.head.userData.skinColor);r.render(o,p)}}a.onclose=()=>{cancelAnimationFrame(f);for(const{head:t}of s)t.userData.unsubscribe();const e=new Set;o.traverse(t=>{t.isMesh&&(e.add(t.geometry),e.add(t.material),t.material.map&&e.add(t.material.map))});for(const t of e)t.dispose();r.dispose(),r.forceContextLoss(),a.remove()},m()}export{T as showPlayers};

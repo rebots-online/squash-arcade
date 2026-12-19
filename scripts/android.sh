@@ -32,7 +32,14 @@ if (xml !== fs.readFileSync(path, 'utf8')) fs.writeFileSync(path, xml);
 // global keepDebugSymbols patterns can leak into release builds under AGP 9.
 const gradle = 'src-tauri/gen/android/app/build.gradle.kts';
 const original = fs.readFileSync(gradle, 'utf8');
+// Tauri regenerates tauri.properties with numeric semver. Keep versionCode
+// under Tauri's control, and use the complete web stamp for both APK and AAB.
+const stamp = fs.readFileSync('version.txt', 'utf8').trim();
+if (!/^\d+\.\d+\.\d{5}$/.test(stamp)) throw new Error('Invalid release stamp');
 let script = original.replace(/^ +jniLibs\.keepDebugSymbols\.add\(.*\)\n/gm, '');
+const versionField = /^( +)versionName\s*=.*$/gm;
+if (script.match(versionField)?.length !== 1) throw new Error('Expected one Gradle versionName');
+script = script.replace(versionField, (_, indent) => indent + 'versionName = "v' + stamp + '"');
 if (!script.includes('ndkPath =')) {
   script = script.replace('android {', 'android {\n    ndkPath = System.getenv("NDK_HOME")');
 }
@@ -66,4 +73,4 @@ for file in "$apk" "$aab" "$symbols"; do
   ln -sfn "$v/${file##*/}" "dist/${file##*/}"
   test -s "dist/${file##*/}"
 done
-scripts/android-verify.sh
+scripts/android-verify.sh "$v"

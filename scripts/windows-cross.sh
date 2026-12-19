@@ -21,7 +21,7 @@ test -s "$release/WebView2Loader.dll"
 test -s "$release/squash-arcade.exe"
 # GNU WebView2 uses a companion DLL. The portable single file extracts both
 # into NSIS's private temporary folder and waits for the game to exit.
-makensis -V2 "-DRELEASE=$release" "-DDEST=$out/$base.exe" "-DVERSION=$semver" \
+makensis -V2 "-DRELEASE=$release" "-DDEST=$out/$base.exe" "-DVERSION=$semver" "-DDISPLAY_VERSION=$v" \
   "-DICON=$PWD/src-tauri/icons/icon.ico" scripts/windows-portable.nsi
 installer=$(find "$release/bundle/nsis" -name "*${semver}*setup.exe" -type f -print -quit)
 test -s "$installer"

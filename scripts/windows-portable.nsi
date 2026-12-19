@@ -10,7 +10,8 @@ SetCompressor zlib
 VIProductVersion "${VERSION}.0"
 VIAddVersionKey "ProductName" "Squash Arcade"
 VIAddVersionKey "FileDescription" "Squash Arcade portable launcher"
-VIAddVersionKey "FileVersion" "${VERSION}"
+VIAddVersionKey "FileVersion" "${DISPLAY_VERSION}"
+VIAddVersionKey "ProductVersion" "${DISPLAY_VERSION}"
 VIAddVersionKey "LegalCopyright" "Copyright (C)2026 Robin L. M. Cheung, MBA. All rights reserved."
 Section
   InitPluginsDir

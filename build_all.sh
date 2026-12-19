@@ -40,6 +40,12 @@ for artifact in "$name-web" "$name-web.zip" "$name-CHANGELOG.md"; do
   test -e "dist/$artifact"
 done
 echo "Web build available at dist/$name-web"
+# Publish and confirm this stamp before starting longer native builds.
+if [[ ${SQUASH_OFFLINE:-0} == 1 ]]; then
+  echo 'Offline build requested. Skipping web publication.'
+else
+  npm run deploy
+fi
 if [[ ${1:-all} != web ]]; then
   scripts/native.sh "${1:-all}"
 fi

@@ -231,8 +231,8 @@ All modules (`CourtGeometry`, `BallPhysics`, `NickCollisionModel`, `PlayerMoveme
 - **`public/companion.html`**: Static phone-racket client posting to `/api/racket/*`; works only behind the relay middleware (dev/preview or an equivalent host).
 - **`public/` deploy rule**: Any static asset referenced by a relative root path in `index.html` (e.g. `<link href="./styles.css">`) MUST live under `public/` — Vite copies `public/` verbatim into `dist/`; root-level files are dev-only and silently 404 on static hosts. (2026-10-17: `styles.css` moved root → `public/` after the side-docked menu rendered centered on surge.)
 - **`scripts/download-assets.mjs`**: Build-time fetcher for GLB models and MediaPipe assets into `public/assets/` — one-time vendoring, not a runtime dependency.
-- **Static hosting boundary**: `npm run build` -> `dist/` is fully servable on surge.sh for solo play; multiplayer rooms and phone controllers need the relay layer (§5.4). Remote media URLs (e.g. `gstatic.com` audio) are fetched at runtime and unaffected by `dist/` completeness — but their reachability and the track-type autoplay semantics (§3.12) are runtime-only facts no static check covers.
-- **Deploy & DNS convention (org-global, not repo-scoped)**: `npm run deploy` → `surge-deploy ./dist squash-arcade.surge.sh`. `surge-deploy` is the globally-installed wrapper at `E:\DevTools\surge-robin` (`npm i -g E:\DevTools\surge-robin`): it runs `npx surge <dir> <domain>` per domain and, for every `*.surge.sh` or `*.robin.mba` domain, upserts the `<label>.robin.mba` CNAME → `na-west1.surge.sh` via `dns-upsert` (Namecheap XML API, getHosts→merge→setHosts read-modify-write, diff-only). The `*.robin.mba` wildcard is never touched — only explicit labels. Credentials: `NAMECHEAP_API_USER`/`NAMECHEAP_API_KEY`/`NAMECHEAP_CLIENT_IP` from env or `.env` beside the tool (canonical source: Admin-Manual credentials). Every org surge.sh deploy should go through `surge-deploy`, not bare `npx surge`, so the robin.mba mirror is never skipped.
+- **Static hosting boundary**. The portrait edition publishes only the versioned web folder to https://squash.robin.mba/. Solo exhibition, walk-up shots and local portraits work on the static host. Multiplayer rooms and phone controllers still require a relay.
+- **Web-first release**. Run `./build_all.sh web` to publish just the browser game or `./build_all.sh` to continue with native packages after HTTPS verification. The deploy step checks the stamped inventory and rejects links. This existing Surge domain needs no DNS update. The original squash-arcade.surge.sh site is separate.
 
 ---
 
@@ -458,3 +458,17 @@ From master c4fe075, preserve court, simulation, scoring, controls and networkin
 
 ## Linux GPG runtime compatibility
 The original AppDir has libgcrypt.so.20 but delegates libgpg-error.so.0 to the host. The Debian 13 builder satisfies gpgrt_add_post_log_func and masks a failure on older distributions. Keep the two libraries together inside the AppDir, select the packaged pair before inherited library paths and verify resolution with an older host library first in the inherited search path. Preserve the installed system libraries. Build a fresh Linux release via build_all.sh and retain the earlier files.
+
+### On-court likeness and motion
+
+The player reference governs body proportions and movement. Keep the court, simulated positions, racket contact, camera, point rules and shot selection independent of the rendered body. The character brief on the anatomical prototype branch (7edeefc) distinguishes procedural players from a scanned and skinned human model.
+
+The default portraits are fictional adults generated for this edition. Each half of players.png has its own 478 landmarks in players.json. The shared head generator uses those points or a local portrait in the game and in Players. The rig uses shaped limb segments with a procedural jersey and shoe anchors in court coordinates. It approximates skin, hair and clothing and lacks continuous skin deformation, cloth simulation and individual expression capture. Verify at rally distance and in motion as well as checking the face editor.
+
+### Portrait application
+
+Drag the captured photo or upload directly within the oval. The editor snapshots the crop into a separate canvas at confirmation. The live player has a single opaque head surface with a feathered photo texture. The gallery copies the active player's mesh and texture pixels and owns its GPU resources. Only a matching live texture can trigger the applied message. The tab owns the image until removal or reload.
+
+### Lob placement
+
+For an ordinary rally lob, solve from the actual ball position, with a shared first-bounce target 0.675 m inside the rear glass and 0.45 m inside the chosen side wall. Account for the extra distance of a cross-court lob. Check the flight using BallPhysics at the existing fixed step. The ball should drop from high behind the service box before touching the rear glass. Explicit aiming selects the side. Neutral input favours space away from the receiver. A lob serve starts at the live toss position, clears the service line and targets the opposite rear quarter. Intentional AI mistakes and interceptions can change the outcome.

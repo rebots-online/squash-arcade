@@ -91,7 +91,14 @@ fs.writeFileSync(cargo, manifest.replace('[package]', '[package]\nversion = "'+s
 fs.writeFileSync('src-tauri/release.json', JSON.stringify({
   version: semver,
   build: {frontendDist: '../dist/v'+version+'/squash-arcade-v'+version+'-web'},
-  bundle: {android:{versionCode:major*100000+minor}}
+  // Tauri derives deb and RPM Version from SemVer, which rejects leading
+  // zeroes. Install the unmodified stamp with each package's documentation.
+  bundle: {
+    android:{versionCode:major*100000+minor},
+    linux: Object.fromEntries(['deb','rpm'].map(format => [format, {
+      files: {'/usr/share/doc/squash-arcade/version.txt': fs.realpathSync('version.txt')}
+    }]))
+  }
 }));
 JS
 fi
@@ -129,8 +136,14 @@ linux_build() {
   for ext in deb rpm AppImage; do
     format=$(printf '%s' "$ext" | tr '[:upper:]' '[:lower:]')
     local -a bundle=(tauri_cli bundle --ci --config "$config" --bundles "$format")
-    if [[ $ext == AppImage && -n ${SYSROOT:-} && -f scripts/linux-appimage.sh ]]; then
-      bundle=(bash scripts/linux-appimage.sh)
+    if [[ $ext == AppImage && $(uname -m) == x86_64 ]]; then
+      if bash scripts/linux-appimage.sh; then
+        scripts/appimage-parts.sh
+      else
+        echo 'Failed Linux AppImage packaging' >&2
+        failed=1
+      fi
+      continue
     fi
     if "${bundle[@]}"; then
       candidate=$(find "${CARGO_TARGET_DIR:-src-tauri/target}/release/bundle" -name "*.$ext" -type f -printf '%T@ %p\n' | sort -nr | sed -n '1s/^[^ ]* //p')

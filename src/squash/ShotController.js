@@ -13,7 +13,6 @@ import { selectVolleyTargetCorner } from './VolleyPlanner.js';
 import * as THREE from 'three';
 import { COURT_SPECS } from './CourtGeometry.js';
 import { BallPhysics } from './BallPhysics.js';
-import { SHOT_CHARGE_ENVELOPES } from './TuningConfig.js';
 import { ShotTrajectorySolver } from './ShotTrajectorySolver.js';
 
 export const SQUASH_SHOT_TYPES = Object.freeze({
@@ -29,14 +28,10 @@ export const SQUASH_SHOT_TYPES = Object.freeze({
   SERVE: 'SERVE'
 });
 
-const LOB_ENVELOPE_FALLBACK = Object.freeze({ minPaceMps: 9.0, maxPaceMps: 15.5 });
-const LOB_CORNER_REF = Object.freeze({ x: 2.35, z: 4.2 }); // x is mirrored per corner
+const LOB_CORNER_REF = Object.freeze({ x: 2.75, z: 4.2 }); // x is mirrored per corner
 const LOB_T_BAND_Z = Object.freeze([0.5, 2.5]);
 const LOB_T_BAND_CLEARANCE_M = 2.6;
 const LOB_OVERHIT_PACE_SCALE = 1.14;
-const LOB_ELEVATIONS_DEG = Object.freeze([30, 35, 40, 45, 50, 55, 60, 65]);
-const LOB_DESCENT_TIE_DEG = 2;
-const LOB_WOULD_HAVE_ELEVATIONS_DEG = Object.freeze([30, 35, 40, 45, 50, 55, 60, 65, 70, 75, 80]);
 
 export class ShotController {
   constructor(randomSource = Math.random) {
@@ -95,15 +90,26 @@ export class ShotController {
    * Front Wall above the Service Line (Y > 1.78m) rebounding into the opposite
    * rear quarter court.
    */
-  computeServeExecution({ actor, serviceSide = 'right', inputEvent = {}, params = {} }) {
-    const sm = params.shotMechanics || {};
+  computeServeExecution({ actor, contactPos, serviceSide = 'right', inputEvent = {}, params = {} }) {
     const speedMult = THREE.MathUtils.clamp(Number(inputEvent.speed ?? 1.15), 0.85, 1.55);
     const isLeftBox = serviceSide === 'left';
     const targetSideSign = isLeftBox ? 1 : -1; // Serve cross-court to opposite rear quarter
 
     const startPos = actor.pos.clone().add(new THREE.Vector3(isLeftBox ? 0.25 : -0.25, 1.18, -0.18));
+    if (String(inputEvent.shotType).toLowerCase() === 'lob') {
+      const lob = this.solveCornerLob({
+        contactPos: contactPos ?? startPos, dirX: targetSideSign, isServe: true, params
+      });
+      return {
+        shotId: SQUASH_SHOT_TYPES.SERVE, label: 'LOB SERVE', vel: lob.vel, spin: lob.spin,
+        cutAngleDeg: Number(params.shotMechanics?.lobLaunchAngleDeg ?? 38),
+        forearmPronationDegPerSec: 240, isDisguised: false, timingGrade: 'SWEET SPOT',
+        speedKmh: Math.round(lob.paceMps * 3.6), solveStatus: lob.solveStatus,
+        solvedContactY: lob.solvedContactY, lobPaceMps: lob.paceMps
+      };
+    }
     const frontWallHitX = targetSideSign * (0.45 + Math.abs(Number(inputEvent.dirX || 0)) * 0.65);
-    const frontWallHitY = inputEvent.shotType === 'lob' ? 3.25 : 2.38;
+    const frontWallHitY = 2.38;
     const dz = COURT_SPECS.FRONT_WALL_Z - startPos.z;
     const dx = frontWallHitX - startPos.x;
     const dy = frontWallHitY - startPos.y;
@@ -117,7 +123,7 @@ export class ShotController {
 
     return {
       shotId: SQUASH_SHOT_TYPES.SERVE,
-      label: inputEvent.shotType === 'lob' ? 'LOB SERVE' : 'CRISP SERVE',
+      label: 'CRISP SERVE',
       vel: new THREE.Vector3(vx, vy, vz),
       spin: new THREE.Vector3(6, targetSideSign * 4, 0),
       cutAngleDeg: 8,
@@ -279,9 +285,12 @@ export class ShotController {
       cutAngleDeg = Number(sm.lobLaunchAngleDeg ?? 38.0);
       forearmPronationDegPerSec = 240;
 
+      // Strike at the live physics position, even on a high volley.
+      contactPos.copy(ball.pos);
       const lobSol = this.solveCornerLob({
         contactPos,
-        chargeNormalized: prepCharge,
+        dirX: inputEvent.dirX,
+        opponentPos: opponent?.pos,
         params
       });
       vel.copy(lobSol.vel);
@@ -480,98 +489,63 @@ export class ShotController {
     return ShotTrajectorySolver.solveDrive({ contactPos, spin, params, isCrossRequest });
   }
 
-  /**
-   * §5.9 lob solve. The GOAL is a steep first drop into one of the two back
-   * corners; the front-wall contact point is only the result of the solve.
-   * Both corners are searched from the current contact position. The best
-   * legal corner drop wins (LEGAL_CORNER). If no legal one exists, the shot is
-   * still played as the optimal corner attempt and classified by what the ball
-   * actually does (ATTEMPT_OUT / ATTEMPT_SHORT).
-   */
-  solveCornerLob({ contactPos, chargeNormalized, params }) {
-    const envelope = (SHOT_CHARGE_ENVELOPES && SHOT_CHARGE_ENVELOPES.LOB) || LOB_ENVELOPE_FALLBACK;
-    const minPaceMps = Number(envelope.minPaceMps ?? 9.0);
-    const maxPaceMps = Number(envelope.maxPaceMps ?? 15.5);
-    const charge = THREE.MathUtils.clamp(Number(chargeNormalized ?? 0.45), 0, 1);
-    const paceCenter = THREE.MathUtils.lerp(minPaceMps, maxPaceMps, charge);
-    const spin = new THREE.Vector3(-2.5, 0, 0);
+  /** Keep the first bounce behind the box. Charge changes preparation, not depth. */
+  solveCornerLob({ contactPos, opponentPos, dirX = 0, isServe = false, params = {} }) {
+    // A committed aim selects either rail. With a neutral racket, choose open space.
+    const cornerSign = Math.abs(dirX) > .28 ? Math.sign(dirX)
+      : Math.abs(opponentPos?.x) > .01 ? -Math.sign(opponentPos.x) : contactPos.x >= 0 ? -1 : 1;
+    const corner = { x: cornerSign * LOB_CORNER_REF.x, z: LOB_CORNER_REF.z };
+    const spin = new THREE.Vector3(-2.5 * Number(params.shotMechanics?.spinMagnitudeScale ?? 1), 0, 0);
+    const bp = params.ballPhysics || {};
+    const frontZ = COURT_SPECS.FRONT_WALL_Z + COURT_SPECS.BALL_RADIUS * 1.65;
+    const distance = Math.max(.01, contactPos.z - frontZ);
+    const returnDistance = corner.z - frontZ;
+    const friction = Number(bp.surfaceFriction ?? .8);
+    const gravity = Number(bp.gravity ?? 9.81) + spin.x * Number(bp.magnusSpinCoupling ?? .012) * 8.5;
+    const drag = Number(bp.airDrag ?? .018);
+    const minHeight = isServe ? COURT_SPECS.SERVICE_LINE_Y :
+      Number(params.rulesAndView?.tinHeightMeters ?? COURT_SPECS.TIN_HEIGHT_Y) + .02;
+    const requiredRise = Math.max(0, minHeight + .05 - contactPos.y);
+    // A low pickup almost against the tin needs a slower approach and more lift.
+    // Combining rise/run with ballistic range gives a square-root speed estimate;
+    // the margin covers drag, wall friction and the front-corner bevel.
+    const pickupLift = Math.sqrt(1.6 * gravity * returnDistance * requiredRise / distance);
+    const liftLimit = THREE.MathUtils.clamp(pickupLift, 11.8, 21);
 
-    const paces = [];
-    for (const delta of [-2.0, 0.0, 2.0]) {
-      const pace = THREE.MathUtils.clamp(paceCenter + delta, minPaceMps, maxPaceMps);
-      if (!paces.some((p) => Math.abs(p - pace) < 1e-9)) paces.push(pace);
+    // At fixed front height, increasing forward speed moves the first bounce
+    // deeper. Treat an early glass contact as too deep even after it rebounds.
+    // Aim just under the out line for the steepest descent. At the front, cap
+    // lift so a short approach does not require an impossibly high launch.
+    let best = null;
+    let low = .05, high = Math.min(32, liftLimit * distance / Math.max(.001, requiredRise));
+    let ratio = .88;
+    for (let i = 0; i < 15; i++) {
+      const speed = (low + high) / 2;
+      const time = distance / speed;
+      const lift = (4.36 - contactPos.y) / time + .5 * gravity * time * (1 + drag * distance * .75);
+      // Horizontal drag acts equally on both axes. The wall alone changes
+      // the x/z velocity ratio through friction and restitution.
+      const slope = (corner.x - contactPos.x) / (distance + returnDistance * friction / ratio);
+      const vel = new THREE.Vector3(speed * slope, Math.min(lift, liftLimit), -speed);
+      const sim = this._simulateLobCandidate(contactPos, vel, spin, params);
+      const score = this._scoreLobCandidate(sim, corner);
+      score.isLegalContact &&= score.solvedContactY > minHeight;
+      const clean = score.isLegalContact && !sim.sideWallBeforeLanding && !sim.backWallBeforeLanding;
+      const rank = clean ? 0 : score.isLegalContact ? 1 : 2;
+      if (!best || rank < best.rank || (rank === best.rank && score.cornerDist < best.cornerDist)) {
+        best = { ...score, rank, vel };
+      }
+      if (clean && score.cornerDist < .04) break;
+      if (sim.frontContact && !sim.frontContact.isTin) {
+        ratio = sim.frontContact.restitution;
+      }
+      if (sim.frontContact?.isTin || sim.backWallBeforeLanding || sim.landingPos?.z > corner.z) high = speed;
+      else low = speed;
     }
-
-    const AIM_CALIBRATION_ELEV_DEG = 35;
-    const aims = [1, -1].map((cornerSign) => {
-      const corner = { x: cornerSign * LOB_CORNER_REF.x, z: LOB_CORNER_REF.z };
-      // Unfold the front-wall reflection: aim at the corner mirrored through the
-      // wall plane, then correct the lateral aim from the simulated landing.
-      let aimX = corner.x;
-      const mirrorZ = 2 * COURT_SPECS.FRONT_WALL_Z - corner.z;
-      for (let iter = 0; iter < 2; iter++) {
-        const probe = this._simulateLobCandidate(
-          contactPos,
-          this._lobLaunchVelocity(contactPos, aimX, mirrorZ, AIM_CALIBRATION_ELEV_DEG, paceCenter),
-          spin,
-          params
-        );
-        if (!probe.landingPos) break;
-        aimX -= probe.landingPos.x - corner.x;
-      }
-      return { cornerSign, corner, aimX, mirrorZ };
-    });
-
-    const scan = (elevations, scanPaces) => {
-      const out = [];
-      for (const { cornerSign, corner, aimX, mirrorZ } of aims) {
-        for (const elevDeg of elevations) {
-          for (const pace of scanPaces) {
-            const vel = this._lobLaunchVelocity(contactPos, aimX, mirrorZ, elevDeg, pace);
-            const sim = this._simulateLobCandidate(contactPos, vel, spin, params);
-            out.push({ vel, paceMps: pace, cornerSign, ...this._scoreLobCandidate(sim, corner) });
-          }
-        }
-      }
-      return out;
-    };
-    const closest = (pool) =>
-      pool.reduce((best, cand) => (best === null || cand.cornerDist < best.cornerDist ? cand : best), null);
-
-    // A lob is judged by how steeply it falls into the corner: among legal corner
-    // landings take the steepest drop, and the softer launch when two are within
-    // LOB_DESCENT_TIE_DEG of each other.
-    const steepest = (pool) =>
-      pool.reduce((best, c) => {
-        if (best === null) return c;
-        if (c.descentDeg > best.descentDeg + LOB_DESCENT_TIE_DEG) return c;
-        if (Math.abs(c.descentDeg - best.descentDeg) <= LOB_DESCENT_TIE_DEG && c.paceMps < best.paceMps) return c;
-        return best;
-      }, null);
-    const legalPick = (pool) => steepest(pool.filter((c) => c.inCornerZone && c.isLegalContact));
-
-    // 1–2. Search the whole LOB envelope (never full power) for legal corner landings:
-    //      steep ones are LEGAL_CORNER, flat ones from mid/back court CATCHABLE_CORNER.
-    const charged = scan(LOB_ELEVATIONS_DEG, paces);
-    const envelopePaces = [];
-    for (let pace = minPaceMps; pace < maxPaceMps; pace += 1.0) envelopePaces.push(pace);
-    envelopePaces.push(maxPaceMps);
-    const wide = scan(LOB_WOULD_HAVE_ELEVATIONS_DEG, envelopePaces);
-    let winner = legalPick([...charged, ...wide]);
-
-    // 3. No legal way into a corner anywhere in the envelope: the player aims at the
-    //    out location that WOULD have solved a back corner (legality ignored).
-    // 4. Last resort (no corner-reaching trajectory at all): closest landing.
-    const all = [...charged, ...wide];
-    winner = winner || closest(all.filter((c) => c.reachesCorner)) || closest(all);
-
     return {
-      vel: winner.vel,
-      spin,
-      cornerSign: winner.cornerSign,
-      solvedContactY: winner.solvedContactY,
-      paceMps: winner.paceMps,
-      solveStatus: this._lobStatus(winner)
+      vel: best.vel, spin, cornerSign,
+      solvedContactY: best.solvedContactY, paceMps: best.vel.length(),
+      solveStatus: this._lobStatus(best)
     };
   }
 
@@ -588,19 +562,7 @@ export class ShotController {
     };
   }
 
-  _lobLaunchVelocity(contactPos, aimX, aimZ, elevDeg, pace) {
-    const dx = aimX - contactPos.x;
-    const dz = aimZ - contactPos.z;
-    const horizLen = Math.max(0.8, Math.hypot(dx, dz));
-    const elevRad = (elevDeg * Math.PI) / 180;
-    const horiz = pace * Math.cos(elevRad);
-    return new THREE.Vector3((dx / horizLen) * horiz, pace * Math.sin(elevRad), (dz / horizLen) * horiz);
-  }
-
-  /**
-   * Steps the live ball physics only until the first floor contact — everything
-   * the lob objective needs — so the 52-candidate search stays cheap.
-   */
+  /** Integrate to first floor contact, retaining all wall legality and ordering. */
   _simulateLobCandidate(contactPos, vel, spin, params) {
     const dt = 1 / 120;
     const ball = {
@@ -616,15 +578,21 @@ export class ShotController {
     let postWallTBandMinY = Infinity;
     let descentDeg = -Infinity;
     let backWallBeforeLanding = false;
-    for (let i = 0; i < 3.0 / dt && !landingPos; i++) {
+    let illegalContact = false;
+    let sideWallBeforeLanding = false;
+    for (let i = 0; i < 6.0 / dt && !landingPos; i++) {
       const preVel = ball.vel.clone();
       BallPhysics.stepBallPhysics(ball, dt, params, null, {
         onCollision: (evt) => {
+          if (landingPos) return;
+          illegalContact ||= Boolean(evt.isOut || evt.isTin || evt.surface === 'tin');
+          sideWallBeforeLanding ||= evt.surface.startsWith('side_wall');
           if (!frontContact && (evt.surface === 'front_wall' || evt.surface === 'tin')) {
-            frontContact = { y: evt.pos.y, isTin: evt.surface === 'tin' };
+            frontContact = { restitution: ball.vel.z / evt.speed, y: evt.pos.y, isTin: evt.isTin };
           } else if (!landingPos && evt.surface === 'back_wall') {
             backWallBeforeLanding = true;
           } else if (!landingPos && (evt.surface === 'floor' || evt.surface === 'nick')) {
+            illegalContact ||= !frontContact;
             landingPos = evt.pos.clone();
             // Angle of the drop into the floor: how steeply the lob falls into the corner.
             descentDeg = (Math.atan2(-preVel.y, Math.hypot(preVel.x, preVel.z)) * 180) / Math.PI;
@@ -635,7 +603,7 @@ export class ShotController {
         postWallTBandMinY = Math.min(postWallTBandMinY, ball.pos.y);
       }
     }
-    return { frontContact, landingPos, postWallTBandMinY, descentDeg, backWallBeforeLanding, finalPos: ball.pos.clone() };
+    return { frontContact, landingPos, postWallTBandMinY, descentDeg, backWallBeforeLanding, illegalContact, sideWallBeforeLanding, finalPos: ball.pos.clone() };
   }
 
   _scoreLobCandidate(sim, corner) {
@@ -644,14 +612,15 @@ export class ShotController {
     const inCornerZone =
       !!sim.landingPos &&
       !sim.backWallBeforeLanding &&
-      Math.abs(sim.landingPos.x) >= 1.6 &&
-      Math.sign(sim.landingPos.x) === Math.sign(corner.x) &&
-      sim.landingPos.z >= 3.0;
+      !sim.sideWallBeforeLanding &&
+      Math.abs(sim.landingPos.x - corner.x) <= 0.12 &&
+      Math.abs(sim.landingPos.z - corner.z) <= 0.10;
     const solvedContactY = sim.frontContact ? sim.frontContact.y : null;
     return {
       solvedContactY,
       isLegalContact:
-        !!sim.frontContact && !sim.frontContact.isTin && solvedContactY < COURT_SPECS.FRONT_WALL_OUT_Y,
+        !!sim.frontContact && !!sim.landingPos && !sim.illegalContact,
+      illegalContact: sim.illegalContact,
       inCornerZone,
       // Steep: the post-wall flight clears the T band, so it cannot be volleyed there.
       reachesCorner:
@@ -668,7 +637,7 @@ export class ShotController {
   }
 
   _classifyLobAttempt(scored) {
-    return scored.solvedContactY !== null && scored.solvedContactY >= COURT_SPECS.FRONT_WALL_OUT_Y
+    return scored.illegalContact || (scored.solvedContactY !== null && scored.solvedContactY >= COURT_SPECS.FRONT_WALL_OUT_Y)
       ? 'ATTEMPT_OUT'
       : 'ATTEMPT_SHORT';
   }

@@ -215,6 +215,17 @@ Independent source/deterministic review accepted all six entities at d8ad00d aft
 Package validation is separate from build automation. See [portrait verification](DOCS/PORTRAIT-VERIFICATION.md).
 
 ## Linux AppImage compatibility
-- [ ] Reproduce the GPG_ERROR_1.0 lookup failure with a prior libgpg-error.
-- [ ] Package matching libraries and verify the new image with the old host environment.
-- [ ] Verify full download and publish version-specific launch instructions.
+- [x] Reproduce the GPG_ERROR_1.0 lookup failure with a prior libgpg-error.
+- [x] Package matching libraries and verify the new image with the old host environment.
+- [x] Verify full download and publish version-specific launch instructions.
+
+## Walk-up web release
+- [x] Publish the avatar edition to squash.robin.mba before native packaging, verify the live web files and exercise touch and keyboard influence.
+
+## Athlete presentation
+- [x] Verify starter faces, upload, simulated camera, human proportions and planted steps in the existing game. See [web frames](DOCS/VERIFICATION/athletes-v1.20.06178/README.md).
+- [ ] Match the live-action player reference through extreme reaches and close-up movement. Current procedurally assembled joints remain visible.
+
+## Camera crop and lob placement
+- [x] Drag the crop with a pointer and confirm the selected player's live texture survives reopening Players.
+- [x] Compare legal straight and cross-court first bounces and test both service boxes using live toss positions.
