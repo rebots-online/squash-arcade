@@ -1,3 +1,4 @@
+import { renderRacketHit } from './racket_impact.js';
 // ============================================================================
 // ARGON SQUASH — AUDIO ENGINE, DEEP MALE REFEREE VOICE & MUSIC JUKEBOX
 // Features:
@@ -1763,85 +1764,17 @@ export class AudioEngine {
     osc.stop(now + dur + 0.01);
   }
 
-  playRacketHit(shotType = 'topspin', quality = 'good') {
+  playRacketHit(shotType = 'drive', speedMps = 25) {
     if (this.muted) return;
     const ctx = this._ensureContext();
-    if (!ctx || !this._noiseBuffer) return;
-    const now = ctx.currentTime;
-    const st = String(shotType || 'topspin').toLowerCase();
-    const isKill = st === 'smash' || st === 'power_smash';
-    const isSweet = quality === 'perfect' || quality === 'sweet_spot' || isKill;
-
-    const src = ctx.createBufferSource();
-    src.buffer = this._noiseBuffer;
-    const bp = ctx.createBiquadFilter();
-    bp.type = 'bandpass';
-    bp.frequency.setValueAtTime(st === 'slice' ? 3600 : 2450, now);
-    bp.Q.setValueAtTime(1.75, now);
-
-    const ng = ctx.createGain();
-    ng.gain.setValueAtTime(0.001, now);
-    ng.gain.linearRampToValueAtTime(isKill ? 0.14 : 0.1, now + 0.004);
-    ng.gain.exponentialRampToValueAtTime(0.001, now + 0.028);
-    src.connect(bp).connect(ng).connect(this.sfxGain);
-    src.start(now, Math.random() * 0.5, 0.035);
-
-    let fStart = 320, fEnd = 132, dur = 0.14;
-    if (st === 'slice') {
-      fStart = 460; fEnd = 185; dur = 0.16;
-    } else if (st === 'lob') {
-      fStart = 250; fEnd = 165; dur = 0.19;
-    } else if (isKill) {
-      fStart = 395; fEnd = 98; dur = 0.21;
-    }
-
-    const o1 = ctx.createOscillator();
-    const o2 = ctx.createOscillator();
-    o1.type = 'triangle';
-    o2.type = 'sine';
-    o2.detune.setValueAtTime(12, now);
-    o1.frequency.setValueAtTime(fStart, now);
-    o1.frequency.exponentialRampToValueAtTime(fEnd, now + dur);
-    o2.frequency.setValueAtTime(fStart * 1.5, now);
-    o2.frequency.exponentialRampToValueAtTime(fEnd, now + dur * 0.85);
-
-    const tg = ctx.createGain();
-    tg.gain.setValueAtTime(0.001, now);
-    tg.gain.linearRampToValueAtTime(isKill ? 0.13 : 0.095, now + 0.006);
-    tg.gain.exponentialRampToValueAtTime(0.001, now + dur);
-    o1.connect(tg);
-    o2.connect(tg);
-    tg.connect(this.sfxGain);
-    if (this.reverbSend) tg.connect(this.reverbSend);
-    o1.start(now);
-    o2.start(now);
-    o1.stop(now + dur + 0.01);
-    o2.stop(now + dur + 0.01);
-
-    if (isSweet) {
-      [523.25, 659.25, 783.99, 1046.5].forEach((freq, idx) => {
-        const t = now + idx * 0.026;
-        const c1 = ctx.createOscillator();
-        const c2 = ctx.createOscillator();
-        c1.type = 'sine';
-        c2.type = 'triangle';
-        c2.detune.setValueAtTime(10, t);
-        c1.frequency.setValueAtTime(freq, t);
-        c2.frequency.setValueAtTime(freq, t);
-        const cg = ctx.createGain();
-        cg.gain.setValueAtTime(0.001, t);
-        cg.gain.linearRampToValueAtTime(0.048, t + 0.006);
-        cg.gain.exponentialRampToValueAtTime(0.0008, t + 0.24);
-        c1.connect(cg);
-        c2.connect(cg);
-        cg.connect(this.sfxGain);
-        if (this.reverbSend) cg.connect(this.reverbSend);
-        c1.start(t);
-        c2.start(t);
-        c1.stop(t + 0.25);
-        c2.stop(t + 0.25);
-      });
-    }
+    if (!ctx) return;
+    const pcm = renderRacketHit(ctx.sampleRate, shotType, speedMps);
+    const buffer = ctx.createBuffer(1, pcm.length, ctx.sampleRate);
+    buffer.getChannelData(0).set(pcm);
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    source.connect(this.sfxGain);
+    source.start(ctx.currentTime);
   }
 
   playBallBounce(intensity = 1) {

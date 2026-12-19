@@ -3019,7 +3019,7 @@ export class ArgonTennisEngine {
         speed: this.ball.vel.length()
       });
 
-    this.audioEngine && this.audioEngine.playRacketHit('topspin', 'perfect');
+    this.audioEngine && this.audioEngine.playRacketHit(serveExec.label, this.ball.vel.length());
 
     if (actor.role === 'player') {
       const screenPos = this._projectToScreen(actor.pos.clone().add(new THREE.Vector3(0, 2.1, 0)));
@@ -3167,10 +3167,7 @@ export class ArgonTennisEngine {
     }
 
     if (this.audioEngine) {
-      this.audioEngine.playRacketHit(
-        isDrop ? 'slice' : this.ball.isPowerShot ? 'smash' : 'topspin',
-        'perfect'
-      );
+      this.audioEngine.playRacketHit(shot.label, this.ball.vel.length());
     }
 
     if (!this.autoPlayMode || this.spectatorMatchMode) {
@@ -3302,7 +3299,7 @@ export class ArgonTennisEngine {
       );
 
     if (this.audioEngine) {
-      this.audioEngine.playRacketHit(isDrop ? 'slice' : 'topspin', 'good');
+      this.audioEngine.playRacketHit(shot.label, this.ball.vel.length());
     }
 
     if (this.spectatorMatchMode) {
