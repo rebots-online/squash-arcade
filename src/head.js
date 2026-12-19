@@ -58,6 +58,15 @@ function depth(samples, x, y, base) {
     .87 * smoothstep(total, 0, .00018)) : base;
 }
 
+// Confirm the actual texture belongs to the session image, without putting
+// personal imagery into Three.js userData, serialization, or replay records.
+const textureSource = new WeakMap();
+export function usesPortrait(head, canvas) {
+  if (!canvas || !head) return false;
+  return !!head.children[0]?.children.some(mesh =>
+    mesh.visible && mesh.material?.visible && textureSource.get(mesh.material.map) === canvas);
+}
+
 function paint(canvas, mapping, color) {
   const { width, height } = canvas;
   const dst = document.createElement('canvas');
@@ -76,6 +85,7 @@ function paint(canvas, mapping, color) {
   const texture = new THREE.CanvasTexture(dst);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 4;
+  textureSource.set(texture, canvas);
   return texture;
 }
 
@@ -186,13 +196,24 @@ function sculpt(canvas, points, color, second) {
     }
   }
   skull.computeVertexNormals();
-  mesh(skull, skin);
   if (texture) {
+    // A single opaque surface survives depth prepasses and transparent-object
+    // sorting. The fourth vertex component fades the photo into the skin.
     skull.setAttribute('color', new THREE.Float32BufferAttribute(alpha, 4));
-    mesh(skull, new THREE.MeshStandardMaterial({
-      map: texture, roughness: .92, vertexColors: true, transparent: true,
-      depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1
-    }));
+    const face = new THREE.MeshStandardMaterial({
+      color, map: texture, roughness: .88, vertexColors: true
+    });
+    face.onBeforeCompile = shader => {
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <map_fragment>', `
+          vec4 portrait = texture2D(map, vMapUv);
+          diffuseColor.rgb = mix(diffuseColor.rgb, portrait.rgb, vColor.a * portrait.a);
+        `)
+        .replace('#include <color_fragment>', '');
+    };
+    mesh(skull, face);
+  } else {
+    mesh(skull, skin);
   }
   mesh(hairGeometry(mapping.ratio, second), hair);
   const fold = new THREE.MeshStandardMaterial({ color: color.clone().multiplyScalar(.55) });
