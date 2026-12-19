@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { createHead } from './head.js';
 
 const up = new T.Vector3(0,1,0);
@@ -32,6 +33,102 @@ function form(parent, material, rings, depth=1) {
   return mesh;
 }
 
+// A continuous contour through the traps, pectorals and waist. Side gussets,
+// piping and the shadows beneath fabric folds share the shirt's vertices.
+function jersey(hip, kit) {
+  const stations = [
+    [0,.177,.119],[.026,.182,.12],[.088,.171,.111],[.165,.156,.107],
+    [.245,.166,.11],[.329,.19,.123],[.399,.208,.129],[.463,.218,.125],
+    [.504,.227,.116],[.527,.216,.105],[.549,.181,.095],
+    [.564,.136,.085],[.588,.082,.072],[.589,.054,.053]
+  ];
+  const curve = new T.CatmullRomCurve3(stations.map(([y,x,z])=>new T.Vector3(x,y,z)));
+  const rows = curve.getSpacedPoints(84);
+  const mesh = new T.LatheGeometry(rows.map(p=>new T.Vector2(p.x,p.y)),96);
+  const pos = mesh.attributes.position;
+  const color = new T.Color(), rgb = [];
+  for(let i=0;i<pos.count;i++) {
+    const row=rows[i%rows.length];
+    const a=Math.floor(i/rows.length)*Math.PI/48;
+    const x=Math.sin(a), z=Math.cos(a), y=row.y;
+    const folds=Math.exp(-((y-.093)**2)/.009);
+    const wave=Math.sin(87*y+3*x+2*z)+.42*Math.cos(139*y-6*x);
+    const crease=folds*.004*wave+.0014*Math.cos(17*a+6*y);
+    const chest=Math.exp(-((y-.422)**2)/.003);
+    const neck=Math.max(0,(y-.546)/.043);
+    const dip=neck*.036*Math.max(0,z)**3;
+    pos.setXYZ(i,x*(row.x+crease),y-dip,
+      z*(row.z+crease)+.006*chest*Math.sin(4*x)**2-.006*Math.sin(y*9));
+    const seam=Math.abs(x)-(.831+.071*Math.sin(8*y));
+    const edge=y>.573 || y<.012;
+    color.copy(edge || Math.abs(seam)<.015 ? kit.accent.color : kit.shirt.color);
+    const shade=seam>0 && !edge ? .48 : 1;
+    color.multiplyScalar(shade*(.94+folds*.109*wave-.13*neck+.043*Math.sin(a*54+y*47)));
+    rgb.push(color.r,color.g,color.b);
+  }
+  mesh.setAttribute('color',new T.Float32BufferAttribute(rgb,3));
+  mesh.computeVertexNormals();
+  shape(hip,mesh,new T.MeshStandardMaterial({vertexColors:true,roughness:.94}));
+}
+
+function bareHand(end, skin, sign) {
+  // Palm behind the shaft, curled fingers wrapping across its front.
+  oval(end,skin,sign*.018,0,-.016,.029,.052,.032).rotation.z=sign*.14;
+  for(let i=0;i<4;i++) {
+    const y=.034-i*.021;
+    const length=[.034,.037,.034,.029][i];
+    oval(end,skin,sign*.023,y,.009,.014,.012,.027).rotation.y=-sign*.28;
+    oval(end,skin,-.002*sign,y,.027,length,.011,.012).rotation.z=sign*.08;
+  }
+  oval(end,skin,-sign*.023,.005,-.014,.022,.039,.021).rotation.z=sign*.37;
+  oval(end,skin,-sign*.026,.027,.009,.014,.016,.032).rotation.x=-.48;
+}
+
+// Loft a shoe along the foot, with a flatter outsole, raised toe and a
+// padded heel. The lateral offset of the toe box mirrors between feet.
+function courtShoe(end, sign, {white,shorts,accent,shirt}) {
+  const slices=[
+    [-.091,.006,-.056],[-.083,.037,.006],[-.062,.045,.028],
+    [-.024,.046,.022],[.013,.045,.028],[.048,.043,.017],
+    [.078,.048,-.009],[.104,.053,-.017],[.141,.052,-.023],
+    [.165,.043,-.025],[.184,.023,-.032],[.19,.003,-.038]
+  ];
+  for(const [material,bottom,top] of [[shorts,-.081,-.073],[white,-.073,-.053],[white,-.053,null]]) {
+    const points=slices.map(([z,w])=>new T.Vector2(w,z));
+    const geo=new T.LatheGeometry(points,24);
+    const p=geo.attributes.position;
+    for(let i=0;i<p.count;i++) {
+      const [z,w,h]=slices[i%slices.length];
+      const a=Math.floor(i/slices.length)*Math.PI/12;
+      const flatten=v=>Math.sign(v)*Math.abs(v)**(top===null ? 0.68:.39);
+      const lift=.016*Math.max(0,(z-.125)/.065)**2;
+      const y=T.MathUtils.lerp(bottom,top??h,.5-.5*flatten(Math.cos(a)));
+      p.setXYZ(i, w*flatten(Math.sin(a))*(top===null ? 0.964:1)-sign*.009*Math.max(0,z/.19),y+lift,z);
+    }
+    geo.computeVertexNormals();
+    shape(end,geo,material);
+  }
+  oval(end,shirt,0,-.018,-.07,.046,.021,.021);
+  oval(end,accent,sign*.044,-.032,.023,.005,.009,.058).rotation.x=.31;
+  for(let i=0;i<4;i++) {
+    const lace=oval(end,shorts,0,.026-i*.008,.034+i*.013,.029,.0025,.003);
+    lace.rotation.y=(i%2?1:-1)*.16;
+  }
+}
+
+// Batch fixed details by material so fingers and laces do not each consume a
+// draw call, shadow pass or pose record. Keep the hand and foot pivots intact.
+function batchDetails(end) {
+  const batches = new Map();
+  for(const child of end.children) {
+    child.updateMatrix();
+    if(!batches.has(child.material)) batches.set(child.material,[]);
+    batches.get(child.material).push(child.geometry.clone().applyMatrix4(child.matrix));
+  }
+  end.clear();
+  for(const [material,geometry] of batches) shape(end,mergeGeometries(geometry),material);
+}
+
 function limb(model, hip, sign, arm, kit) {
   const {skin, shirt, shorts, white, accent} = kit;
   const end = pivot(model,sign*(arm? 0.32:.21),arm? 0.97:.082,arm? 0.22:sign*.07);
@@ -39,27 +136,35 @@ function limb(model, hip, sign, arm, kit) {
   const upper = pivot(model,0,0,0);
   const lower = pivot(model,0,0,0);
   if (arm) {
-    form(upper,shirt,[[-.18,0],[-.14,.052],[.04,.081],[.44,.066],[.44,0]]);
-    form(upper,accent,[[.38,.07],[.44,.068]]);
-    form(upper,skin,[[.41,.058],[.59,.062],[.91,.045],[1,.043]]);
-    form(lower,skin,[[0,.043],[.24,.052],[.45,.047],[.92,.029],[1,.03]]);
-    form(lower,white,[[.72,.039],[.87,.035]]);
-    oval(end,skin,0,0,0,.045,.058,.048);
-    oval(end,skin,-sign*.033,.017,.016,.019,.036,.025);
+    form(upper,shirt,[[-.205,0],[-.18,.044],[-.115,.069],[-.02,.079],
+      [.11,.08],[.22,.073],[.31,.068],[.35,.071],[.39,.067],[.4,0]],1.07);
+    form(upper,accent,[[.345,.072],[.364,.071]],1.07);
+    form(upper,skin,[[.38,.056],[.48,.058],[.565,.059],[.67,.056],
+      [.77,.049],[.86,.042],[.94,.039],[1,.037]],1.12);
+    form(lower,skin,[[0,.037],[.09,.042],[.2,.048],[.29,.049],
+      [.42,.045],[.6,.036],[.76,.029],[.86,.026],[.935,.027],[1,.026]],1.06);
+    form(lower,white,[[.684,.033],[.689,.036],[.74,.034],[.83,.032],[.842,.028]]);
+    form(lower,shirt,[[.73,.035],[.76,.0345]]);
+    bareHand(end,skin,sign);
   } else {
-    form(upper,shorts,[[-.1,.081],[.2,.105],[.6,.098],[.6,0]],1.13);
-    form(upper,shirt,[[.54,.1],[.59,.1]],1.14);
-    form(upper,skin,[[.56,.086],[.82,.074],[1,.058]]);
-    form(lower,skin,[[0,.058],[.28,.067],[.48,.058],[.9,.036],[1,.037]],1.09);
-    form(lower,white,[[.63,.056],[.94,.043],[1,.044]]);
-    form(lower,shirt,[[.68,.055],[.73,.054]]);
-    oval(end,white,0,-.022,.04,.058,.057,.137);
-    oval(end,shorts,0,-.058,.04,.062,.023,.145);
-    oval(end,accent,0,-.027,-.064,.056,.031,.039);
+    form(upper,shorts,[[-.115,.067],[0,.094],[.12,.101],[.23,.099],
+      [.34,.095],[.39,.097],[.47,.092],[.522,.093],[.524,0]],1.16);
+    form(upper,shirt,[[.45,.095],[.49,.094]],1.17);
+    form(upper,accent,[[.49,.094],[.502,.094]],1.17);
+    form(upper,skin,[[.5,.079],[.61,.077],[.72,.069],[.815,.064],
+      [.88,.054],[.94,.052],[1,.052]],1.12);
+    form(lower,skin,[[0,.052],[.09,.051],[.17,.057],[.25,.061],
+      [.33,.062],[.44,.056],[.51,.049],[.63,.04],[.82,.031],[1,.034]],1.125);
+    form(lower,white,[[.575,.045],[.58,.05],[.61,.049],[.72,.04],
+      [.84,.036],[.9,.038],[1,.04],[1.06,.042]],1.1);
+    form(lower,shirt,[[.614,.05],[.64,.048]],1.1);
+    form(lower,shirt,[[.657,.046],[.67,.045]],1.1);
+    courtShoe(end,sign,kit);
   }
-  const radius = arm? 0.044:.061;
-  oval(lower,skin,0,0,0,radius,radius,radius);
-  return {sign, arm, top, upper, lower, end};
+  batchDetails(end);
+  const radius = arm ? .039 : .053;
+  const joint = oval(lower,skin,0,0,0,radius,radius,radius*1.1);
+  return {sign, arm, top, upper, lower, end, joint};
 }
 
 const start = new T.Vector3(), direction = new T.Vector3(), bend = new T.Vector3();
@@ -71,7 +176,7 @@ function align(group, from, to) {
 }
 
 // Solve after planted feet and grip targets. Never move the game's contact point.
-function solve({sign,arm,top,upper,lower,end},model) {
+function solve({sign,arm,top,upper,lower,end,joint},model) {
   model.worldToLocal(top.getWorldPosition(start));
   direction.subVectors(end.position,start);
   const half = direction.length()*.5;
@@ -84,7 +189,7 @@ function solve({sign,arm,top,upper,lower,end},model) {
   align(upper,start,bend);
   align(lower,bend,end.position);
   // Keep spherical joint caps round as segment lengths change.
-  lower.children.at(-1).scale.y = lower.children.at(-1).scale.x/lower.scale.y;
+  joint.scale.y = joint.scale.x * 1.12 / lower.scale.y;
 }
 
 export function attachAthlete(actor,side) {
@@ -98,11 +203,13 @@ export function attachAthlete(actor,side) {
   const hip = pivot(model,0,.89,0);
   const rig = actor.rig = {hipPivot:hip, limbs:[], kit, stride:0, reaction:0, expressionTime:0};
   oval(hip,kit.shorts,0,.004,0,.191,.125,.134);
-  form(hip,kit.shirt,[[-.002,.18],[.06,.187],[.19,.158],[.33,.187],[.45,.212],[.51,.221],[.561,.164],[.59,.078],[.59,0]],.649);
-  form(hip,kit.accent,[[.055,.189],[.071,.187]],.65);
-  form(hip,kit.white,[[.501,.222],[.514,.221],[.532,.203]],.66);
-  oval(hip,kit.skin,0,.629,.009,.066,.118,.073);
-  oval(hip,kit.accent,0,.583,0,.102,.018,.084);
+  jersey(hip,kit);
+  oval(hip,kit.skin,0,.609,.006,.063,.121,.069);
+  for(const sign of [-1,1]) {
+    const tendon=oval(hip,kit.skin,sign*.046,.613,.018,.013,.074,.026);
+    tendon.rotation.z=-sign*.18;
+    tendon.rotation.x=-.35;
+  }
   actor.parts.torso=hip;
   const head = actor.parts.head = createHead(side);
   hip.add(head);
