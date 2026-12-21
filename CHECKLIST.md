@@ -23,7 +23,7 @@ Current operator override: no automated tests for follow-up work. TASK-40–45 t
 
 ## TASK-63 — Red owns shot chips; stadium uses Robin's supplied Roche logo
 
-- **Status**: [ ]
+- **Status**: [X] (source, lint, browser shot ownership and local web build verified; public deployment and exact reported rally reproduction pending). Evidence: DOCS/VERIFICATION/shot-ownership-branding-20261221.md.
 - **Architecture**: SQUASH-NUDGE-LOGO-001, architecture commit 11bb3d5; baseline 6f3011f.
 - **Files**: src/game_engine.js; src/squash/StadiumBranding.js (new); src/assets/rochefavico.webp (exact supplied asset). Read-only: BallPhysics, RulesEngine, ShotController, PointPresentation, existing deployment script.
 - **Do**: Remove spectatorShotNudge consumption from the opponent AI callback, retaining red callback consumption and all existing expiry, reset and feedback paths. Do not change shot physics or scoring. Replace pharmaceutical-style canvas logo with original supplied WebP on both flanks of the stadium banner; load/decode it once, use shared banner factory for both flips, maintain same wordmark and materials; gracefully retain plain wordmark if decode fails, without false logo.
