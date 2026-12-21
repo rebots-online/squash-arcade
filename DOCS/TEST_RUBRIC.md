@@ -29,3 +29,18 @@ Each row is independently evaluated; implementation, fresh review, rendered obse
 | TASK-45 | Whole-court envelope projection at desktop/mobile aspects and lateral extremes | All court boundaries visible in normal play, resize and after replay |
 
 Release evidence: all baseline plus new tests, lint, fresh whole-branch review, versioned build; pushed commits; exact Surge file hashes; public desktop/mobile-width UI and gameplay. Physical-device and human feel remain operator evaluation unless directly observed.
+
+
+## Portrait athlete squash racquet
+
+SQUASH-RACQUET-001 / TASK-61; architecture v2.8.0. No automated unit tests. Use the actual game, not an isolated mock.
+
+| Scene | Action | Required observation |
+|---|---|---|
+| R1 | Fresh desktop court, observe both red and blue athletes from ready pose and through rallies | Slender elongated teardrop, narrow shaft, distinct string grid and grip; neither racquet looks like a tennis racquet. Hold is centred on dominant hand; free hand remains separate. |
+| R2 | Watch forehand, backhand, serve, follow-through and point replay; skip and return to play | Visible string-bed centre follows the ball at rendered contact; ricochets, score, stroke cadence, reach and replay remain operational; no dependency on tennis asset load. |
+| R3 | Enter keyboard match, select shot and change handedness outside committed stroke | Chips/keys still influence play and selected hand retains grip, no jump to free hand; actual rally proceeds. |
+| R4 | Open Players, use local portrait editor and gallery; close; resize to portrait phone and observe court | Both portrait slots remain usable, new racquet visible on court at narrow viewport; no change in crown/face/jersey. |
+| R5 | Build from root with stamped release script; compare release and served version/bytes if published | Prior release directories preserved, current version's real files and links resolve, no manual version changes. Distinguish rendered browser evidence from physical devices, native packaging and live publication. |
+
+Record actual observations and unobserved scenes separately, not a blanket PASS.
