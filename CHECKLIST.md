@@ -2,7 +2,7 @@
 doc_id: "ARGON-SQUASH-CHECKLIST-001"
 architecture: "DOCS/ARCHITECTURE.md v2.8.0"
 change_id: "SQUASH-RACQUET-001"
-status: "authorized; implementation pending"
+status: "source implemented; web build locally verified; release publication pending"
 updated_at: "2026-12-21"
 source_baseline: "001b889ac42b332d88692717336fc22563b48e76"
 architecture_commit: "52dc768f35364ce79f910191275e90135d8da163"
@@ -13,7 +13,7 @@ acceptance_ref: "DOCS/TEST_RUBRIC.md#portrait-athlete-squash-racquet"
 
 # Squash Arcade — approved independent implementation checklist
 
-> **Next Squash Arcade session** — At the beginning, ask Robin once, “Did you find a squash video or audio clip we can use for racquet hits and court sounds?” Mark this reminder complete after asking.
+> **Recording reminder — complete (2026-12-21).** Asked Robin once whether a squash video or audio clip has been found for racquet hits and court sounds.
 Architecture: DOCS/ARCHITECTURE.md v2.8.0 (prior tasks retain their original contracts). User approved initial implementation on 2026-10-21; later requests are identified per item. Initial baseline: GitHub 7b1df9b. Historical tasks and operator gates remain in DOCS/HISTORY/CHECKLIST-before-smart-volleys.md; no older pending roadmap is silently included.
 
 Four states: `[ ]` unstarted -> `[/]` undertaking -> `[X]` implemented with verification -> `✅` independently semantically validated. AP1–4 adopted; AP5 remains draft. No test-only sibling task and no external live service in coder Accept.
@@ -23,7 +23,7 @@ Current operator override: no automated tests for follow-up work. TASK-40–45 t
 
 ## TASK-62 — Correct release attestation before racquet build
 
-- **Status**: [ ]
+- **Status**: [X] (corrected stamper, local BUILD attestation verified; remote release pending)
 - **Dependencies**: TASK-61 source commit 00aca4e; architecture 9a86a6c (release attestation paragraph).
 - **Files**: scripts/stamp-build.mjs only.
 - **Do**: Replace the epoch-seconds expression with the exact CC2 epoch-minute modulo expression in the architecture. Keep current first changed-revision allocation, sourceCommit and builtAt stamping intact. Do not edit version.txt by hand. No other build or product logic change.
@@ -37,6 +37,7 @@ Current operator override: no automated tests for follow-up work. TASK-40–45 t
 - **Files**: src/squash/SquashRacquet.js (new); src/game_engine.js; src/squash/RacketGrip.js; src/racket_kinematics.js; src/swing_vfx.js. Read-only: athletes.js, StrokeMotion.js, ShotController.js, PointPresentation.js, player_gallery.js, BallPhysics.js, build_all.sh.
 - **Do**: Implement the shared metre-scale teardrop model with clipped strings, grip, shaft, frame and actor accent. Install it on all four athletes with no tennis asset load; preserve stored tennis asset, pivot, roles and model initialization. Use the group's numeric anchors in grip, primary rim sampling and VFX mesh fallback; preserve existing legacy fallback paths. Do not change simulation, stroke algorithm, character/portrait or replay modules.
 - **Accept**: Inspect actual desktop and phone-width play, both racquets, forehand/backhand and changed handedness, live contact/score, replay completion or skip, and Players portrait editor. Compare visible evidence to the frozen rubric; no unit tests. Run static lint and the existing root web build, preserve old release paths, commit/push source then stamped output, deploy the exact verified web directory and compare served version and bytes. Record limitations rather than mark unobserved verification complete. Prior queued tactics remain independent.
+- **Observed delivery**: Source 00aca4e, stamper ffb3911. v1.24.63832 built locally, desktop and 390×844 court observed, keyboard Cut Drop and Players gallery observed; no tennis GLB request. Native all-platform check lacked cargo; full replay/handedness/portrait-apply acceptance not observed. Remote archive upload blocked by connector 16 MiB request limit and Git CLI authentication; full release preserved locally. See DOCS/VERIFICATION/racquet-correction-20261221.md.
 
 
 ## TASK-59 — Clear the court and surface three play methods
