@@ -1,9 +1,13 @@
 ---
 doc_id: "ARGON-SQUASH-ARCH-001"
 title: "Argon Squash — Physical Chess, Wonder First: Modular Architecture & Digital Twin"
-version: "2.7.0"
-status: "TARGET — replay shadows follow recorded poses; volley tactics and serve repertoire queued"
-updated_at: "2026-10-25"
+version: "2.8.0"
+status: "TARGET — authentic squash equipment for portrait athletes; earlier queued work unchanged"
+change_id: "SQUASH-RACQUET-001"
+source_baseline: "001b889ac42b332d88692717336fc22563b48e76"
+operator_authority: "2026-12-21 — correct tennis-like racquets; preserve gameplay and portraits"
+acceptance_ref: "DOCS/TEST_RUBRIC.md#portrait-athlete-squash-racquet"
+updated_at: "2026-12-21"
 target_execution_model: "GLM-5.3 / Non-Reasoning Deterministic Executor"
 kstore_namespace: "mba.robin.squasharcade"
 kstore_schema_version: "1.3"
@@ -32,6 +36,9 @@ owns_modules:
   - "src/mii_body_animation.js"
   - "src/mii_facial_fx.js"
   - "src/mii_model_overhaul.js"
+  - "src/squash/SquashRacquet.js"
+  - "src/squash/RacketGrip.js"
+  - "src/athletes.js"
   - "src/racket_kinematics.js"
   - "src/swing_vfx.js"
   - "public/companion.html"
@@ -472,3 +479,14 @@ Drag the captured photo or upload directly within the oval. The editor snapshots
 ### Lob placement
 
 For an ordinary rally lob, solve from the actual ball position, with a shared first-bounce target 0.675 m inside the rear glass and 0.45 m inside the chosen side wall. Account for the extra distance of a cross-court lob. Check the flight using BallPhysics at the existing fixed step. The ball should drop from high behind the service box before touching the rear glass. Explicit aiming selects the side. Neutral input favours space away from the receiver. A lob serve starts at the live toss position, clears the service line and targets the opposite rear quarter. Intentional AI mistakes and interceptions can change the outcome.
+
+
+## Portrait athlete squash racquet (SQUASH-RACQUET-001)
+
+**Observed baseline:** `loadAssetsAndStart()` in `src/game_engine.js` loads `tennis_racket.glb` and passes the scene to all four `_prepareAthlete` calls. The method clones it and scales it (1.02, 1.22, 1.02), while `attachAthlete` builds only the body. This is the root cause: the portrait athletes still hold tennis-derived equipment. `RacketGrip.placeRacketHand` uses local Y=.08 through that scale (pivot-space .0976); `getRacketRimWorldPoints` uses the scaled legacy throat, centre and tip (.345, .545, .755). `StrokeMotion.applyPose` uses the reported centre to visually align the racquet with the live ball; `SwingVFXManager` samples the rim. `ShotController.computeShotExecution` and the engine's player/opponent strike commits independently calculate velocity/spin from the live ball, actor positions, inputs and tuning; physical horizontal contact reach is 1.15 m. The gallery renders heads only.
+
+**Design decision:** use a shared original procedural teardrop racquet, not a stretched tennis model, downloaded mesh, or new character rig. Geometry is in court metres, XY string plane, +Y toward the head and +Z face normal. Set mesh root scale to unity. Butt at Y=0; visible tip at Y=.686; maximum outside head width approximately .204 m; frame tube radius .008 m; head centreline at tip .678 and tapering to throat around .310. Use a symmetrical closed smooth contour with half-width stations (Y, X): (.310,0), (.353,.049), (.410,.080), (.480,.094), (.550,.094), (.610,.077), (.655,.046), (.678,0), mirrored. Single slim shaft from Y=.155 to .310, with 7–9 mm radius, dark textured-looking grip from .012 to .174, small butt cap and collar, pale intersecting string grid clipped to inner contour (no strings extending outside it). Distinct neutral graphite frame and actor-colour accent; recognizable slender silhouette from both faces and edge. Batch string segments into one or a small number of meshes; retain cast/receive shadows. Build once per actor from a shared factory, no runtime asset fetch. Historic tennis GLB remains stored; it is not loaded as player equipment.
+
+**Contracts:** `src/squash/SquashRacquet.js` exports `createSquashRacquet(paletteKey)` and attaches plain numeric local anchors to its returned group via `userData.racquetAnchors = {grip: .0976, throat: .310, center: .500, tip: .686}`. All anchors lie along Y; +Z remains face normal. Centre is inside string bed. `_prepareAthlete(actor,paletteKey)` installs the new group on the existing unchanged racketPivot and retains initialization, names, role and shadow treatment. Remove only the tennis GLB load from runtime asset initialization; retain stadium load and all athlete attachments. `RacketGrip.placeRacketHand` takes grip Y from metadata when present and preserves the legacy fallback. `getRacketRimWorldPoints` uses the new metadata when present, preserving old fallbacks and matrix/normal transformations. SwingVFX's mesh-only fallback also uses metadata where present. No changes to the stroke trajectory algorithm; its existing contact alignment now targets the true visible string bed. Grip remains at the previous pivot-space position; dominant-side selection and free hand logic unchanged.
+
+**Non-regression boundary:** do not edit BallPhysics, RulesEngine, ShotController, movement/AI, StrokeMotion timing, ball reach, racket pivot choreography, portrait/editor/gallery, actor skeleton or replay recording/ownership. No user journey redesign. Mesh-only visual contact alignment and effects can change to follow the physical racquet, but scoring, trajectories and controls must not. Preserve existing dist releases. Build via the existing root build script and only publish verified artifacts; use the approved web target first, validate actual rallies, replay, both handedness settings and profile editor before publication; verify served version and bytes. No automated unit tests. Record exact observed scope, including any unverified native or live path.
