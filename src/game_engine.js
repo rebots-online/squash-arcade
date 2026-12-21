@@ -1,4 +1,5 @@
 import { syncRacketGrip } from './squash/RacketGrip.js';
+import { loadStadiumLogo, createRocheSquashStadiumBannerTexture } from './squash/StadiumBranding.js';
 import { createSquashRacquet } from './squash/SquashRacquet.js';
 import { CourtHUD } from './squash/CourtHUD.js';
 import { ArcadeBriefing } from './squash/ArcadeBriefing.js';
@@ -251,183 +252,6 @@ function createArenaSkyTexture() {
   return tex;
 }
 
-/**
- * Draws the Roche hexagonal emblem in one of the two user-specified sample styles:
- * - variant === 'feathered_white': White background with 3D drop-shadow effect, where the white
- *   background is softly feathered into transparency around all edges so it blends seamlessly
- *   into the stadium seating wall background.
- * - variant === 'transparent': Clean transparent background with crisp Roche hexagon & lettering.
- */
-function drawRocheHexSampleLogo(ctx, cx, cy, rx, ry, variant = 'transparent') {
-  ctx.save();
-
-  if (variant === 'feathered_white') {
-    // 1. Softly feathered white background blended organically into the stadium background
-    ctx.save();
-    ctx.translate(cx, cy);
-    ctx.scale(rx * 1.46, ry * 1.48);
-    const featherGrad = ctx.createRadialGradient(0, 0, 0.05, 0, 0, 1.0);
-    featherGrad.addColorStop(0.0, 'rgba(255, 255, 255, 0.97)');
-    featherGrad.addColorStop(0.36, 'rgba(255, 255, 255, 0.92)');
-    featherGrad.addColorStop(0.56, 'rgba(248, 252, 255, 0.72)');
-    featherGrad.addColorStop(0.74, 'rgba(240, 248, 255, 0.38)');
-    featherGrad.addColorStop(0.88, 'rgba(232, 244, 255, 0.12)');
-    featherGrad.addColorStop(1.0, 'rgba(255, 255, 255, 0.0)');
-    ctx.fillStyle = featherGrad;
-    ctx.beginPath();
-    ctx.arc(0, 0, 1.0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-  }
-
-  const traceHexagon = (offsetX = 0, offsetY = 0) => {
-    const flatX = rx * 0.56;
-    ctx.beginPath();
-    ctx.moveTo(cx - flatX + offsetX, cy - ry + offsetY);
-    ctx.lineTo(cx + flatX + offsetX, cy - ry + offsetY);
-    ctx.lineTo(cx + rx + offsetX, cy + offsetY);
-    ctx.lineTo(cx + flatX + offsetX, cy + ry + offsetY);
-    ctx.lineTo(cx - flatX + offsetX, cy + ry + offsetY);
-    ctx.lineTo(cx - rx + offsetX, cy + offsetY);
-    ctx.closePath();
-  };
-
-  const strokeW = Math.max(4, ry * 0.125);
-  ctx.lineJoin = 'round';
-  ctx.lineCap = 'round';
-
-  if (variant === 'feathered_white') {
-    // Soft 3D drop-shadow effect under hexagon & wordmark on the feathered white pillow
-    ctx.save();
-    traceHexagon(5, 7);
-    ctx.strokeStyle = 'rgba(15, 36, 66, 0.34)';
-    ctx.lineWidth = strokeW + 2;
-    ctx.shadowColor = 'rgba(8, 22, 44, 0.45)';
-    ctx.shadowBlur = 12;
-    ctx.shadowOffsetX = 4;
-    ctx.shadowOffsetY = 6;
-    ctx.stroke();
-    ctx.restore();
-
-    // Main Roche Cobalt Blue hexagon
-    ctx.save();
-    traceHexagon(0, 0);
-    ctx.strokeStyle = '#0066CC';
-    ctx.lineWidth = strokeW;
-    ctx.stroke();
-    ctx.restore();
-
-    // Wordmark "Roche" with shadow effect
-    const fontSize = Math.round(ry * 0.88);
-    ctx.font = `700 ${fontSize}px "Inter", "Segoe UI", "Helvetica Neue", Arial, sans-serif`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-
-    ctx.fillStyle = 'rgba(15, 36, 66, 0.30)';
-    ctx.fillText('Roche', cx + 4, cy + 5);
-
-    ctx.save();
-    ctx.shadowColor = 'rgba(10, 28, 54, 0.35)';
-    ctx.shadowBlur = 8;
-    ctx.shadowOffsetX = 2;
-    ctx.shadowOffsetY = 4;
-    ctx.fillStyle = '#0066CC';
-    ctx.fillText('Roche', cx, cy + 1);
-    ctx.restore();
-  } else {
-    // Transparent sample logo variant: crisp transparent background with subtle depth shadow
-    ctx.save();
-    traceHexagon(5, 6);
-    ctx.strokeStyle = 'rgba(7, 22, 16, 0.65)';
-    ctx.lineWidth = strokeW + 3;
-    ctx.stroke();
-    ctx.restore();
-
-    // Outer ice-white clarity rim so the transparent blue hex pops against dark green bleachers
-    ctx.save();
-    traceHexagon(0, 0);
-    ctx.strokeStyle = 'rgba(230, 246, 255, 0.92)';
-    ctx.lineWidth = strokeW + 3.5;
-    ctx.stroke();
-
-    ctx.strokeStyle = '#0a7cff';
-    ctx.lineWidth = strokeW;
-    ctx.stroke();
-    ctx.restore();
-
-    const fontSize = Math.round(ry * 0.88);
-    ctx.font = `700 ${fontSize}px "Inter", "Segoe UI", "Helvetica Neue", Arial, sans-serif`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-
-    ctx.fillStyle = 'rgba(7, 22, 16, 0.72)';
-    ctx.fillText('Roche', cx + 4, cy + 5);
-
-    ctx.lineWidth = 3.5;
-    ctx.strokeStyle = 'rgba(235, 248, 255, 0.92)';
-    ctx.strokeText('Roche', cx, cy + 1);
-    ctx.fillStyle = '#0a7cff';
-    ctx.fillText('Roche', cx, cy + 1);
-  }
-
-  ctx.restore();
-}
-
-/**
- * Generates the high-resolution 2048x512 stadium banner texture replacing "Argon Tennis"
- * with "ROCHE SQUASH" flanked by both Roche sample logos (feathered-white + shadow on left,
- * transparent on right). Sets flipY = false to match GLTF UV coordinates in stadium_court.glb.
- */
-function createRocheSquashStadiumBannerTexture(renderer, { flipY = false } = {}) {
-  const canvas = document.createElement('canvas');
-  canvas.width = 2048;
-  canvas.height = 512;
-  const ctx = canvas.getContext('2d');
-  ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-  // 1. Left Sample Logo: White background softly feathered into background + 3D shadow effect
-  drawRocheHexSampleLogo(ctx, 232, 256, 150, 82, 'feathered_white');
-
-  // 2. Right Sample Logo: Transparent background Roche hexagonal emblem
-  drawRocheHexSampleLogo(ctx, 1816, 256, 150, 82, 'transparent');
-
-  // 3. Center Stadium Wordmark: "ROCHE SQUASH" (replacing "Argon Tennis")
-  const text = 'ROCHE SQUASH';
-  const centerX = 1024;
-  const centerY = 264;
-  const maxTextWidth = 1090;
-
-  ctx.save();
-  ctx.font = 'italic 900 148px "Inter", "Segoe UI", "Arial Black", sans-serif';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.lineJoin = 'round';
-
-  // Extruded 3D stadium drop-shadow layers matching the classic show-court signage
-  for (let d = 14; d >= 4; d -= 2) {
-    ctx.fillStyle = d > 9 ? 'rgba(22, 42, 30, 0.55)' : '#4e6354';
-    ctx.fillText(text, centerX + d, centerY + d * 0.95, maxTextWidth);
-  }
-
-  // Subtle dark-emerald outline for crisp stadium separation
-  ctx.lineWidth = 7;
-  ctx.strokeStyle = '#3b4f41';
-  ctx.strokeText(text, centerX, centerY, maxTextWidth);
-
-  // Pure luminous white face
-  ctx.fillStyle = '#ffffff';
-  ctx.fillText(text, centerX, centerY, maxTextWidth);
-  ctx.restore();
-
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.flipY = flipY;
-  if (renderer?.capabilities?.getMaxAnisotropy) {
-    tex.anisotropy = Math.min(16, renderer.capabilities.getMaxAnisotropy());
-  }
-  tex.needsUpdate = true;
-  return tex;
-}
 
 export class ArgonTennisEngine {
   constructor() {
@@ -1834,9 +1658,12 @@ export class ArgonTennisEngine {
       return new THREE.Group();
     };
 
-    const stadiumScene = await loadGLB('stadium_court.glb');
+    const [stadiumScene, stadiumLogo] = await Promise.all([
+      loadGLB('stadium_court.glb'),
+      loadStadiumLogo()
+    ]);
 
-    this._prepareSurroundingArena(stadiumScene);
+    this._prepareSurroundingArena(stadiumScene, stadiumLogo);
     this._prepareCrowd(createSpectators());
     this._prepareAthlete(this.player, 'p1');
     this._prepareAthlete(this.opponent, 'p2');
@@ -1861,9 +1688,9 @@ export class ArgonTennisEngine {
     requestAnimationFrame(tick);
   }
 
-  _prepareSurroundingArena(stadiumScene) {
+  _prepareSurroundingArena(stadiumScene, stadiumLogo) {
     stadiumScene.position.set(0, -0.22, 0);
-    const gltfBannerTex = createRocheSquashStadiumBannerTexture(this.renderer, { flipY: false });
+    const gltfBannerTex = createRocheSquashStadiumBannerTexture(this.renderer, stadiumLogo, { flipY: false });
 
     const upgradeLogoMat = (mat) => {
       if (!mat) return mat;
@@ -1910,8 +1737,8 @@ export class ArgonTennisEngine {
       }
     });
 
-    // Add central Left-Hand & Right-Hand Spectator Stadium Seating "ROCHE SQUASH" + Dual Sample Logo Banners
-    const planeBannerTex = createRocheSquashStadiumBannerTexture(this.renderer, { flipY: true });
+    // Add central Left-Hand & Right-Hand Spectator Stadium Seating "ROCHE SQUASH" + supplied logo banners
+    const planeBannerTex = createRocheSquashStadiumBannerTexture(this.renderer, stadiumLogo, { flipY: true });
     const sideStandBannerMat = new THREE.MeshStandardMaterial({
       map: planeBannerTex,
       transparent: true,
@@ -2758,10 +2585,6 @@ export class ArgonTennisEngine {
       }
       if (this.phase === 'RALLY' && this.ball.inPlay) {
         if (this.ball.lastHitter === 'opponent' && this._attemptPlayerRallyStrike({ ...evt, isSpectatorNudge: true }, true)) {
-          this.spectatorShotNudge = null;
-          return;
-        }
-        if (this.ball.lastHitter === 'player' && this._attemptOpponentManualStrike({ ...evt, isSpectatorNudge: true })) {
           this.spectatorShotNudge = null;
           return;
         }
@@ -3793,23 +3616,7 @@ export class ArgonTennisEngine {
           rulesEngine: this.rulesEngine,
           onCallAILet: (role) => this.requestLetAppeal(role, { source: 'ai_referee' }),
           onExecuteAIShot: (choice) => {
-            let finalChoice = choice;
-            if (
-              aiControlsPlayer &&
-              this.spectatorShotNudge &&
-              this.elapsedTime <= this.spectatorShotNudge.expiresAt
-            ) {
-              finalChoice = {
-                ...choice,
-                ...this.spectatorShotNudge,
-                aiErrorMode: null,
-                aiExecution: false,
-                aiWinnerMargin: false,
-                isSpectatorNudge: true
-              };
-              this.spectatorShotNudge = null;
-            }
-            this._executeOpponentSquashStrike(finalChoice);
+            this._executeOpponentSquashStrike(choice);
           }
         });
         PlayerMovement.stepActorLocomotion(
