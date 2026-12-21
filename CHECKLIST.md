@@ -1,11 +1,35 @@
+---
+doc_id: "ARGON-SQUASH-CHECKLIST-001"
+architecture: "DOCS/ARCHITECTURE.md v2.8.0"
+change_id: "SQUASH-RACQUET-001"
+status: "authorized; implementation pending"
+updated_at: "2026-12-21"
+source_baseline: "001b889ac42b332d88692717336fc22563b48e76"
+architecture_commit: "52dc768f35364ce79f910191275e90135d8da163"
+target_execution_model: "GLM-5.3 or highest available non-reasoning deterministic executor"
+kstore_namespace: "mba.robin.squasharcade"
+acceptance_ref: "DOCS/TEST_RUBRIC.md#portrait-athlete-squash-racquet"
+---
+
 # Squash Arcade — approved independent implementation checklist
 
 > **Next Squash Arcade session** — At the beginning, ask Robin once, “Did you find a squash video or audio clip we can use for racquet hits and court sounds?” Mark this reminder complete after asking.
-Architecture: DOCS/ARCHITECTURE.md v2.7.0. User approved initial implementation on 2026-10-21; later requests are identified per item. Initial baseline: GitHub 7b1df9b. Historical tasks and operator gates remain in DOCS/HISTORY/CHECKLIST-before-smart-volleys.md; no older pending roadmap is silently included.
+Architecture: DOCS/ARCHITECTURE.md v2.8.0 (prior tasks retain their original contracts). User approved initial implementation on 2026-10-21; later requests are identified per item. Initial baseline: GitHub 7b1df9b. Historical tasks and operator gates remain in DOCS/HISTORY/CHECKLIST-before-smart-volleys.md; no older pending roadmap is silently included.
 
 Four states: `[ ]` unstarted -> `[/]` undertaking -> `[X]` implemented with verification -> `✅` independently semantically validated. AP1–4 adopted; AP5 remains draft. No test-only sibling task and no external live service in coder Accept.
 
 Current operator override: no automated tests for follow-up work. TASK-40–45 test commands below are historical completed-release instructions, not current gates. TASK-46–48 are independent on release 178584f; each includes its own implementation and focused browser observation. No task requires another follow-up task.
+
+
+## TASK-61 — Authentic squash racquets for portrait athletes
+
+- **Status**: [ ]
+- **Dependencies**: [] (master 001b889; architecture commit 52dc768).
+- **Requirements**: SQUASH-RACQUET-001; exact materials, coordinates, metadata, ownership and non-regression boundary in architecture v2.8.0.
+- **Files**: src/squash/SquashRacquet.js (new); src/game_engine.js; src/squash/RacketGrip.js; src/racket_kinematics.js; src/swing_vfx.js. Read-only: athletes.js, StrokeMotion.js, ShotController.js, PointPresentation.js, player_gallery.js, BallPhysics.js, build_all.sh.
+- **Do**: Implement the shared metre-scale teardrop model with clipped strings, grip, shaft, frame and actor accent. Install it on all four athletes with no tennis asset load; preserve stored tennis asset, pivot, roles and model initialization. Use the group's numeric anchors in grip, primary rim sampling and VFX mesh fallback; preserve existing legacy fallback paths. Do not change simulation, stroke algorithm, character/portrait or replay modules.
+- **Accept**: Inspect actual desktop and phone-width play, both racquets, forehand/backhand and changed handedness, live contact/score, replay completion or skip, and Players portrait editor. Compare visible evidence to the frozen rubric; no unit tests. Run static lint and the existing root web build, preserve old release paths, commit/push source then stamped output, deploy the exact verified web directory and compare served version and bytes. Record limitations rather than mark unobserved verification complete. Prior queued tactics remain independent.
+
 
 ## TASK-59 — Clear the court and surface three play methods
 
