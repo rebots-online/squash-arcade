@@ -2,7 +2,7 @@
 doc_id: "ARGON-SQUASH-CHECKLIST-001"
 architecture: "DOCS/ARCHITECTURE.md v2.8.0"
 change_id: "SQUASH-RACQUET-001"
-status: "source implemented; web build locally verified; release publication pending"
+status: "racquet source implemented; web release pending; red-shot ownership and stadium mark authorized"
 updated_at: "2026-12-21"
 source_baseline: "001b889ac42b332d88692717336fc22563b48e76"
 architecture_commit: "52dc768f35364ce79f910191275e90135d8da163"
@@ -20,6 +20,14 @@ Four states: `[ ]` unstarted -> `[/]` undertaking -> `[X]` implemented with veri
 
 Current operator override: no automated tests for follow-up work. TASK-40–45 test commands below are historical completed-release instructions, not current gates. TASK-46–48 are independent on release 178584f; each includes its own implementation and focused browser observation. No task requires another follow-up task.
 
+
+## TASK-63 — Red owns shot chips; stadium uses Robin's supplied Roche logo
+
+- **Status**: [ ]
+- **Architecture**: SQUASH-NUDGE-LOGO-001, architecture commit 11bb3d5; baseline 6f3011f.
+- **Files**: src/game_engine.js; src/squash/StadiumBranding.js (new); src/assets/rochefavico.webp (exact supplied asset). Read-only: BallPhysics, RulesEngine, ShotController, PointPresentation, existing deployment script.
+- **Do**: Remove spectatorShotNudge consumption from the opponent AI callback, retaining red callback consumption and all existing expiry, reset and feedback paths. Do not change shot physics or scoring. Replace pharmaceutical-style canvas logo with original supplied WebP on both flanks of the stadium banner; load/decode it once, use shared banner factory for both flips, maintain same wordmark and materials; gracefully retain plain wordmark if decode fails, without false logo.
+- **Accept**: Key 5 during red's outgoing shot shows red selection; blue's next return retains its AI choice, and next eligible red shot consumes the nudge. Observe legal second floor contact yielding exactly one point in PAR scoring; distinguish intervening return/let/replay. Both stands use exact supplied logo, no hexagon; no change to arena, portrait, racquet or ball physics. Browser runtime observations and lint (no unit tests); source commit/push; build/release only under standing version/artifact conventions and preserve pending racquet build.
 
 ## TASK-62 — Correct release attestation before racquet build
 
