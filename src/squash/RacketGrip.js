@@ -10,7 +10,7 @@ export function placeRacketHand(actor) {
   const dominant = actor.handedness === 'left' ? actor.rig?.handLPivot : actor.rig?.handRPivot;
   if (!dominant?.parent || !actor.racketPivot) return;
   const handle = actor.racketMesh || actor.racketPivot;
-  grip.set(0, actor.racketMesh ? 0.08 : 0.085, 0);
+  grip.set(0, actor.racketMesh?.userData?.racquetAnchors?.grip ?? (actor.racketMesh ? 0.08 : 0.085), 0);
   handle.localToWorld(grip);
   dominant.position.copy(dominant.parent.worldToLocal(grip));
   handle.getWorldQuaternion(rotation);

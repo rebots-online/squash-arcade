@@ -1,4 +1,5 @@
 import { syncRacketGrip } from './squash/RacketGrip.js';
+import { createSquashRacquet } from './squash/SquashRacquet.js';
 import { CourtHUD } from './squash/CourtHUD.js';
 import { ArcadeBriefing } from './squash/ArcadeBriefing.js';
 // ============================================================================
@@ -1833,17 +1834,14 @@ export class ArgonTennisEngine {
       return new THREE.Group();
     };
 
-    const [stadiumScene, racketScene] = await Promise.all([
-      loadGLB('stadium_court.glb'),
-      loadGLB('tennis_racket.glb')
-    ]);
+    const stadiumScene = await loadGLB('stadium_court.glb');
 
     this._prepareSurroundingArena(stadiumScene);
     this._prepareCrowd(createSpectators());
-    this._prepareAthlete(this.player, racketScene, 'p1');
-    this._prepareAthlete(this.opponent, racketScene, 'p2');
-    this._prepareAthlete(this.playerPartner, racketScene, 'p1');
-    this._prepareAthlete(this.opponentPartner, racketScene, 'p2');
+    this._prepareAthlete(this.player, 'p1');
+    this._prepareAthlete(this.opponent, 'p2');
+    this._prepareAthlete(this.playerPartner, 'p1');
+    this._prepareAthlete(this.opponentPartner, 'p2');
     this.playerPartner.root.visible = false;
     this.opponentPartner.root.visible = false;
 
@@ -1953,7 +1951,7 @@ export class ArgonTennisEngine {
     this.scene.add(crowdScene);
   }
 
-  _prepareAthlete(actor, racketTemplate, paletteKey) {
+  _prepareAthlete(actor, paletteKey) {
     attachAthlete(actor, paletteKey);
 
     if (actor.role === 'player' && actor.parts.torso) {
@@ -1976,14 +1974,7 @@ export class ArgonTennisEngine {
       }
     }
 
-    const racket = racketTemplate.clone(true);
-    racket.traverse((child) => {
-      if (child.isMesh) {
-        child.castShadow = true;
-        child.receiveShadow = true;
-      }
-    });
-    racket.scale.set(1.02, 1.22, 1.02);
+    const racket = createSquashRacquet(paletteKey);
     actor.racketMesh = racket;
     actor.racketPivot.position.set(-0.36, 0.9, 0.16);
     actor.racketMesh.rotation.set(0, 0, 0);
