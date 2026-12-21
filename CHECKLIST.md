@@ -21,9 +21,17 @@ Four states: `[ ]` unstarted -> `[/]` undertaking -> `[X]` implemented with veri
 Current operator override: no automated tests for follow-up work. TASK-40–45 test commands below are historical completed-release instructions, not current gates. TASK-46–48 are independent on release 178584f; each includes its own implementation and focused browser observation. No task requires another follow-up task.
 
 
-## TASK-61 — Authentic squash racquets for portrait athletes
+## TASK-62 — Correct release attestation before racquet build
 
 - **Status**: [ ]
+- **Dependencies**: TASK-61 source commit 00aca4e; architecture 9a86a6c (release attestation paragraph).
+- **Files**: scripts/stamp-build.mjs only.
+- **Do**: Replace the epoch-seconds expression with the exact CC2 epoch-minute modulo expression in the architecture. Keep current first changed-revision allocation, sourceCommit and builtAt stamping intact. Do not edit version.txt by hand. No other build or product logic change.
+- **Accept**: Run the root build script once for this changed product source; verify generated BUILD matches its recorded builtAt epoch minute modulo 100000, version paths and symlinks. Reuse the output on delivery retry; preserve prior releases.
+
+## TASK-61 — Authentic squash racquets for portrait athletes
+
+- **Status**: [X] (source implemented/pushed; release and full rubric verification pending)
 - **Dependencies**: [] (master 001b889; architecture commit 52dc768).
 - **Requirements**: SQUASH-RACQUET-001; exact materials, coordinates, metadata, ownership and non-regression boundary in architecture v2.8.0.
 - **Files**: src/squash/SquashRacquet.js (new); src/game_engine.js; src/squash/RacketGrip.js; src/racket_kinematics.js; src/swing_vfx.js. Read-only: athletes.js, StrokeMotion.js, ShotController.js, PointPresentation.js, player_gallery.js, BallPhysics.js, build_all.sh.
