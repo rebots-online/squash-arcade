@@ -550,3 +550,15 @@ Push-offs of 1, 1.6 and 2.2 were compared over about 250 points each. 1 left the
 **Studio Dark visibility.** Players' heads and the front wall must stay distinct from the surroundings. The side walls are a lighter charcoal than the background, and the two rear rim lights reach the front corners. These are values in `LOOKS.studio_dark` only.
 
 **Observed and not changed.** The two players can pass within about 0.5 m of each other near the T and overlap on screen. That comes from the movement simulation, which this change does not touch.
+
+## Lifelike body by default (SQUASH-BODY-DEFAULT-001, operator request 23 December 2026)
+
+The skinned body in `src/lifelike_body.js` is the standard look. The original athlete stays in the code, so players can switch back.
+
+**Choosing the body.** `lifelike` or `classic`, first match wins: the `body` address parameter; the saved setting (localStorage key `body`); `lifelike`. Unknown values are ignored. An address parameter applies to that visit and is not saved. Storage that throws counts as empty.
+
+**Switching.** The menu section "Sound, camera & controls" has a labelled checkbox, "Lifelike players". It saves the setting and changes all four actors at once, during a match too, without a reload. `setBody(actor, lifelike)` shows one set of parts and hides the other; it never changes gameplay state. If the player starts in classic, the model loads on first switch.
+
+**Loading.** The model address is `./assets/models/athlete.glb`, relative like the other models, so it resolves in the web app, a subfolder, and the Tauri desktop and Android builds. When lifelike is chosen, startup waits for the model alongside the stadium, so the first frame shows the right body. If it can't load, the classic athlete stays and the game starts.
+
+**Replays.** `PointPresentation` pairs recorded transforms with nodes by index, so the node list must not change in the middle of a replay. The `LifelikeBody` group and everything in it are left out of recording and playback, and so are the jersey marks, which sit further out on the lifelike shirt; the body poses itself from the rig, which is recorded. A body that arrives or is switched during a replay therefore changes nothing else.

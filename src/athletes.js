@@ -1,7 +1,7 @@
 import * as T from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { createHead } from './head.js';
-import { attachBody, lifelikeBody } from './lifelike_body.js';
+import { setBody, lifelikeBody } from './lifelike_body.js';
 import { keepInside, keepHandInside } from './squash/RacketGrip.js';
 
 const up = new T.Vector3(0,1,0);
@@ -237,7 +237,7 @@ export function attachAthlete(actor,side) {
   shade.rotation.x=-Math.PI/2;
   shade.scale.set(.37,.24,1);
   finishPose(actor);
-  if(lifelikeBody) attachBody(actor);
+  if(lifelikeBody) setBody(actor,true);
 }
 
 const MAX_TURN = Math.PI/2;   // furthest a travelling body turns from the front wall: square to the side wall
