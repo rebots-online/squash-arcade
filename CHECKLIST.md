@@ -23,7 +23,7 @@ Current operator override: no automated tests for follow-up work. TASK-40–45 t
 
 ## TASK-69 — Lifelike body by default, switch, replay fix, native path
 
-- **Status**: [ ]
+- **Status**: [X] (observed in the running game 2026-12-23: first frame, both switches mid-match, reload, parameter over saved setting, model blocked, and a body switched on during a replay with every recorded transform equal to an undelayed run; lint clean. Native packages are built from the combined branch.)
 - **Dependencies**: architecture 1f1675f. TASK-64 to 68 are reserved by pull request 3.
 - **Requirements**: SQUASH-BODY-DEFAULT-001; review comments on pull request 2.
 - **Files**: src/lifelike_body.js; src/athletes.js (the attach call and import only); src/game_engine.js (`loadAssetsAndStart` only); src/squash/PointPresentation.js (`nodesOf` only); src/squash/CourtHUD.js (the checkbox); public/court-hud.css (only if the checkbox needs it). Read-only: everything else. The court is out of scope.
