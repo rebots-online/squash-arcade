@@ -44,8 +44,28 @@ Same seeded play, 4,638 player frames in rallies. Position trace and score uncha
 
 The implementing agent also reported: around contact with a ball almost on the wall, the racket tip still crosses it in 16 frames, by up to 0.11 m; one high backhand volley meets the ball 0.11 m from the centre of the strings, against 0.06 m before; a knee crosses by up to 0.06 m in 8 frames.
 
+## Smooth recovery to the T (TASK-68, 3a19ded)
+
+The movement physics changed here on the operator's direction, so position traces differ from the tables above. Six seeded matches of ten minutes each, `node scripts/observe-lifelike.mjs rallies`:
+
+| | Before (5a32e3b) | After |
+|---|---|---|
+| Points played | 245 | 263 |
+| Shots per rally, mean / median / 90th percentile / longest | 5.2 / 5 / 8 / 14 | 5.7 / 5 / 10 / 24 |
+| Points won by the red player | 55% | 59% |
+| Distance to the T 0.3 s after a hit, against contact | +0.44 m | +0.18 m |
+| Same at 0.6 s | -0.38 m | -1.26 m |
+| Time to get back within 0.9 m of the T after a wide hit | 1.05 s | 0.78 s |
+| Points ended by two bounces | 55 | 23 |
+| Points ended by "Stroke" (failed to clear) | 17 | 25 |
+| Points ended in the tin | 50 | 68 |
+
+In the four routes to a side wall or back corner and back, players used to run up to about 0.4 m past the T and step back; they now stop on it with both shoes flat. Without the closing step the back shoe was left about 1 m behind.
+
+`stats` over five seeds (`SEED=99, 1234, 5150, 777, 31337`): 142 of 155 ground strokes start at least 60 degrees side-on (before: 130 of 149); the opposite shoe leads at contact in all 155; no head goes through a side wall. Seed 99 alone is the weakest, 24 of 30. Trace for seed 99: 525629755, score 2-6. Lint clean, 82 Node tests pass, `vite build` passes.
+
 ## Limits
 
-- After contact the movement simulation lets the player drift outward for about 0.3 s before returning to the T. That is physics and was left alone.
+- Players meet the ball at about 4.3 m/s, so they still travel about 0.2 m further out before turning back.
 - Not observed: frame rate on a real GPU or Android, the desktop and Android builds, left-handed play with the lifelike body.
 - With the capture camera almost level with the back wall, software rendering once drew the floor over a player. It did not appear from other positions. Not checked on a real GPU.
