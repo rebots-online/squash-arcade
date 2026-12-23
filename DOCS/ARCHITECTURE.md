@@ -537,6 +537,8 @@ The rear shoe comes through as the first recovery step. These are pose changes. 
 
 - In `PlayerMovement.stepActorLocomotion`, the stroke's step target applies only until contact. From contact the player heads for `targetPos`, normally the T.
 - From contact to the end of the follow-through, the planted front foot pushes off: acceleration is `movementAndAI.recoveryPushOff` (1.6) times `playerAccelerationMps2`. Velocity still changes continuously, so there is no jump.
+- Returning to the T, the player brakes in time to stop on it: target speed is the smaller of the top recovery speed and `sqrt(2 * 0.85 * playerAccelerationMps2 * distance)`. The older linear slow-down began 0.55 m out, too late at 5.85 m/s, so players ran about 0.4 m past the T and stepped back. Approaches to the ball keep the linear rule.
+- Stopping without that overshoot leaves the trailing shoe behind. When a player who isn't receiving stops with the back shoe more than 0.12 m from its standing place, `footwork` adds one closing step that brings it under the hips.
 - The same rule serves both players. Top speed, ball flight, contact timing and shot choice are unchanged.
 
 Push-offs of 1, 1.6 and 2.2 were compared over about 250 points each. 1 left the drift almost as it was. 2.2 reversed the body within about 0.1 s, too abrupt for a real player. 1.6 cut the drift at 0.3 s from 0.44 m to 0.17 m, with points shared 53 to 47.

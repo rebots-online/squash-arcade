@@ -1,6 +1,7 @@
 // Observes the running game for DOCS/TEST_RUBRIC.md "Lifelike match" (L1-L5).
 // Start the game first: npx vite --port 47813 --host 127.0.0.1
 // Usage: node scripts/observe-lifelike.mjs [stats] [views] [strokes] [rallies]
+// SEED=1234 plays a different seeded match in stats.
 // Needs Playwright. Pictures and measurements go to DOCS/VERIFICATION/lifelike-match/.
 import { createRequire } from 'node:module';
 import { execFileSync } from 'node:child_process';
@@ -41,7 +42,7 @@ async function open(options, query = '') {
 
 if (want('stats')) {
   const page = await open({ viewport: { width: 320, height: 240 } });
-  console.log(await page.evaluate(() => {
+  console.log(await page.evaluate(seed => {
     const e = window.__argonSquash, DEG = 180 / Math.PI;
     // The original star effects draw from the same random numbers as the AI;
     // leave them on so a trace can be compared across versions.
@@ -50,7 +51,7 @@ if (want('stats')) {
       e.swingVfx[n] = function (...a) { return f.apply(e.swingVfx, a); };
     }
     e.plainEffects = false;
-    window.__start();
+    window.__start(seed);
     const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
     const travel = { player: [0, 0, 0], opponent: [0, 0, 0] }, strokes = [], open = {};
     // How far each part passes a side wall (positive is through it). The head
@@ -117,7 +118,7 @@ if (want('stats')) {
       `  opposite shoe nearer the front wall at contact: ${share(s => s.ahead > .05)}`,
       `  first step after contact: rear shoe ${share(s => s.first && s.first !== s.lead)}, front shoe ${share(s => s.first === s.lead)}, none during the swing ${share(s => !s.first)}`
     ].join('\n');
-  }));
+  }, Number(process.env.SEED ?? 99)));
   await page.context().close();
 }
 
