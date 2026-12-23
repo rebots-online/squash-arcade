@@ -4,7 +4,7 @@
 // Needs Playwright. Pictures and measurements go to DOCS/VERIFICATION/lifelike-match/.
 import { createRequire } from 'node:module';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const require = createRequire(import.meta.url);
@@ -101,6 +101,74 @@ if (want('stats')) {
     ].join('\n');
   }));
   await page.context().close();
+}
+
+const save = (name, url) => writeFileSync(OUT + name, Buffer.from(url.split(',')[1], 'base64'));
+
+// One forehand and one backhand, front view and overhead, from wind-up to recovery.
+if (want('strokes')) {
+  const page = await open({ viewport: { width: 360, height: 400 } });
+  save('strokes.jpg', await page.evaluate(() => {
+    const e = window.__argonSquash, w = 360, h = 400, moments = [-.02, 0, .12, .24, .42, .6];
+    window.__start();
+    const sheet = document.createElement('canvas'), g = sheet.getContext('2d');
+    sheet.width = w * moments.length; sheet.height = h * 4;
+    ['forehand', 'backhand'].forEach((side, row) => {
+      let a;
+      const begins = () => [e.player, e.opponent].find(x => x.strokeMotion?.phase === 'swing' && x.strokeMotion.side === side && x.strokeMotion.elapsedSec < .03 && Math.abs(x.pos.x) > .8);
+      for (let i = 0; i < 8000 && !(a = e.phase === 'RALLY' && begins()); i++) window.__step();
+      const other = a === e.player ? e.opponent : e.player;
+      let sinceContact = null;
+      moments.forEach((at, col) => {
+        while (col && (sinceContact ?? -1) < at - 1e-6) {
+          window.__step();
+          if (sinceContact !== null) sinceContact += 1 / 60;
+          else if (a.strokeMotion.contactEmitted) sinceContact = 0;
+        }
+        [[0, 1.9, 3.3], [0, 5.2, .01]].forEach(([x, y, z], view) => {
+          other.root.visible = false;
+          e.camera.up.set(0, 1, 0);
+          e.camera.position.set(a.pos.x + x, y, a.pos.z + z);
+          e.camera.fov = view ? 34 : 42;
+          e.camera.lookAt(a.pos.x, view ? 0 : .85, a.pos.z);
+          e.camera.updateProjectionMatrix();
+          e.renderer.render(e.scene, e.camera);
+          const top = (row * 2 + view) * h;
+          g.drawImage(e.canvas, col * w, top, w, h);
+          g.fillStyle = '#fff'; g.font = '16px sans-serif';
+          g.fillText(`${side} ${col ? `contact +${at.toFixed(2)} s` : 'swing starts'}`, col * w + 8, top + 20);
+          other.root.visible = true;
+        });
+      });
+      for (let i = 0; i < 30; i++) window.__step();
+    });
+    return sheet.toDataURL('image/jpeg', .88);
+  }));
+  await page.context().close();
+}
+
+// The rally picture on each kind of screen, in both lifelike courts.
+if (want('views')) {
+  const touch = { hasTouch: true, isMobile: true };
+  for (const [name, options] of [
+    ['desktop', { viewport: { width: 1280, height: 720 } }],
+    ['phone', { viewport: { width: 390, height: 844 }, ...touch }],
+    ['phone-sideways', { viewport: { width: 844, height: 390 }, ...touch }]
+  ]) {
+    const page = await open(options);
+    for (const theme of ['psa_glass', 'studio_dark']) {
+      const [url, close] = await page.evaluate(theme => {
+        const e = window.__argonSquash;
+        e.tuningStore.setParam('rulesAndView', 'courtTheme', theme);
+        for (let i = 0, rally = 0; i < 6000 && rally < 150; i++) { window.__step(); rally = e.phase === 'RALLY' ? rally + 1 : 0; }
+        e.renderer.render(e.scene, e.camera);
+        return [e.canvas.toDataURL('image/jpeg', .9), e._closeCamera('RALLY_CAM')];
+      }, theme);
+      save(`${name}-${theme}.jpg`, url);
+      console.log(`${name} ${theme}: ${close ? 'close' : 'whole court'} camera`);
+    }
+    await page.context().close();
+  }
 }
 
 await browser.close();

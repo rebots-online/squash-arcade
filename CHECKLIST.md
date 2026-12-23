@@ -37,7 +37,7 @@ Template v1.0, Admin-Manual 509da69f. Project: Squash Arcade. Owner: Robin. Adde
 
 ## TASK-66 — Traditional side-on swing that carries into the recovery
 
-- **Status**: [ ]
+- **Status**: [X] implemented in 6445f47; evidence DOCS/VERIFICATION/lifelike-match-20261222.md; independent validation pending
 - **Dependencies**: architecture 1b503ff; shares `footwork` with TASK-65, so one coder does both.
 - **Requirements**: SQUASH-LIFELIKE-001, "Traditional swing" table.
 - **Files**: src/squash/StrokeMotion.js (`update` yaw targets only, plus two constants); src/athletes.js (`footwork` facing only); tests/stroke-motion.test.mjs (only assertions that state the replaced 55 degree angle). Read-only: PlayerMovement, BallPhysics, ShotController, racket_kinematics, RacketGrip.
@@ -46,7 +46,7 @@ Template v1.0, Admin-Manual 509da69f. Project: Squash Arcade. Owner: Robin. Adde
 
 ## TASK-65 — Match camera by device, facing the front wall, readable Studio Dark
 
-- **Status**: [ ]
+- **Status**: [X] implemented in 6445f47; evidence DOCS/VERIFICATION/lifelike-match-20261222.md; independent validation pending
 - **Dependencies**: TASK-64 source 7d02641; architecture c3b833f.
 - **Requirements**: SQUASH-LIFELIKE-001; §4.7 match camera table; "Facing" and "Studio Dark visibility".
 - **Files**: src/squash/CourtCamera.js; src/squash/TuningConfig.js; src/game_engine.js (`_closeCamera` and its import only); src/athletes.js (`footwork` only); src/squash/CourtLook.js (`LOOKS.studio_dark` only). Read-only: StrokeMotion, PlayerMovement, BallPhysics, RulesEngine, CourtGeometry.
