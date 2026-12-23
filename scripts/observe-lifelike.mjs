@@ -53,6 +53,10 @@ if (want('stats')) {
     window.__start();
     const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
     const travel = { player: [0, 0, 0], opponent: [0, 0, 0] }, strokes = [], open = {};
+    // How far each part passes a side wall (positive is through it). The head
+    // is a ball of 0.12 m, hands 0.05 m; racket is the centre of the strings.
+    const WALL = 3.2, SIZE = { head: .12, hand_l: .05, hand_r: .05, racket: 0 };
+    const wall = {}, stretch = { swing: 1, other: 1 };
     let hash = 0;
     for (let i = 0; i < 5400; i++) {
       window.__step();
@@ -60,6 +64,18 @@ if (want('stats')) {
       if (e.phase !== 'RALLY') { delete open.player; delete open.opponent; continue; }
       for (const who of ['player', 'opponent']) {
         const a = e[who], m = a.strokeMotion, off = wrap(a.root.rotation.y - Math.PI) * DEG;
+        a.root.updateMatrixWorld(true);
+        const bone = n => a.pos.clone().setFromMatrixPosition(a.lifelike.bones[n].matrixWorld);
+        for (const part in SIZE) {
+          const x = part === 'racket' ? e.racketKinematics.getRacketRimWorldPoints(a).centerWorld.x : bone(part).x;
+          const w = wall[part] ??= [0, -9, 0], past = Math.abs(x) + SIZE[part] - WALL;
+          w[2]++; if (past > .005) w[0]++; w[1] = Math.max(w[1], past);
+        }
+        for (const s of ['l', 'r']) {
+          const rest = a.lifelike.rest, long = rest[`upperarm_${s}`].h.distanceTo(rest[`lowerarm_${s}`].h);
+          const k = bone(`upperarm_${s}`).distanceTo(bone(`lowerarm_${s}`)) / long, when = m.phase === 'swing' ? 'swing' : 'other';
+          stretch[when] = Math.max(stretch[when], k);
+        }
         if (m.phase !== 'swing' && m.phase !== 'recover') {
           const t = travel[who]; t[0]++; if (Math.abs(off) > 90.5) t[1]++; t[2] = Math.max(t[2], Math.abs(off));
         }
@@ -91,6 +107,8 @@ if (want('stats')) {
     return [
       `position trace ${hash}, score ${e.score.playerPoints}-${e.score.opponentPoints}`,
       ...Object.entries(travel).map(([w, t]) => `${w}: ${(100 * t[1] / t[0]).toFixed(1)}% of ${t[0]} frames between strokes turned past 90 degrees from the front wall, largest ${t[2].toFixed(0)}`),
+      ...Object.entries(wall).map(([part, w]) => `${part} through a side wall in ${w[0]} of ${w[2]} frames, deepest ${w[1].toFixed(2)} m`),
+      `largest arm stretch: swing ${stretch.swing.toFixed(2)}x, otherwise ${stretch.other.toFixed(2)}x`,
       `ground strokes ${n}. Body angle, 90 = square to the side wall, 0 = facing the front wall (10th / 50th / 90th percentile)`,
       `  as the swing starts ${mid('start')}`, `  most side-on during the swing ${mid('side')}`,
       `  at contact ${mid('contact')}`, `  0.6 s after contact ${mid('end')}`,

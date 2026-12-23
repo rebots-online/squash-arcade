@@ -35,6 +35,15 @@ Template v1.0, Admin-Manual 509da69f. Project: Squash Arcade. Owner: Robin. Adde
 - [ ] **UI-03 · Visual regression (SC10)** — Accept when the rubric identifies the approved baseline, comparison states, device or viewport matrix, evidence location and disposition of visual differences for each affected surface.
 <!-- END SC8 v1.0 -->
 
+## TASK-67 — Keep the drawn player inside the side walls; clean crowd hair
+
+- **Status**: [ ]
+- **Dependencies**: architecture bf78d31; TASK-65 and TASK-66 in place.
+- **Requirements**: SQUASH-LIFELIKE-001, "Inside the court" and "Seated crowd hair".
+- **Files**: src/squash/RacketGrip.js; src/athletes.js (`finishPose` only); src/game_engine.js (`_updateAthlete` call and import only); src/squash/SeatedCrowd.js (`person` hair only). Read-only: src/lifelike_body.js, StrokeMotion, PlayerMovement, BallPhysics, racket_kinematics.
+- **Do**: As the two architecture paragraphs say. Wall planes come from `COURT_SPECS`. The correction must grow smoothly from zero as the head nears the limit, so nothing snaps. Hair is one partial sphere, same centre as the head, about 1.08 times its size, tilted back so the face stays clear.
+- **Accept**: `node scripts/observe-lifelike.mjs stats` reports: position trace -1081932899 and score 4-3; head, both hands and racket through a side wall in 0 frames; largest arm stretch no more than 1.21x in a swing and 1.05x otherwise; the swing and facing lines no worse than before. Wide swings look natural in `strokes`. Crowd hair has a clean edge at the close desktop camera. Lint clean. No unit test added.
+
 ## TASK-66 — Traditional side-on swing that carries into the recovery
 
 - **Status**: [X] implemented in 6445f47; evidence DOCS/VERIFICATION/lifelike-match-20261222.md; independent validation pending
