@@ -37,7 +37,7 @@ Template v1.0, Admin-Manual 509da69f. Project: Squash Arcade. Owner: Robin. Adde
 
 ## TASK-67 — Keep the drawn player inside the side walls; clean crowd hair
 
-- **Status**: [ ]
+- **Status**: [X] implemented in 492436f; evidence DOCS/VERIFICATION/lifelike-match-20261222.md; independent validation pending
 - **Dependencies**: architecture bf78d31; TASK-65 and TASK-66 in place.
 - **Requirements**: SQUASH-LIFELIKE-001, "Inside the court" and "Seated crowd hair".
 - **Files**: src/squash/RacketGrip.js; src/athletes.js (`finishPose` only); src/game_engine.js (`_updateAthlete` call and import only); src/squash/SeatedCrowd.js (`person` hair only). Read-only: src/lifelike_body.js, StrokeMotion, PlayerMovement, BallPhysics, racket_kinematics.

@@ -31,6 +31,19 @@ The implementing agent also reported that a 700x900 desktop window shows the who
 
 Side walls now read as charcoal against the black surroundings, and both heads can be made out in the front corners: [before](lifelike-match/studio-dark-corners-a-before.jpg), [after](lifelike-match/studio-dark-corners-a-after.jpg). Dark hair is still only modestly separated from the front wall.
 
+## Inside the side walls (TASK-67, 492436f)
+
+Same seeded play, 4,638 player frames in rallies. Position trace and score unchanged.
+
+| Through a side wall | Before | After |
+|---|---|---|
+| Head | 100 frames, up to 0.30 m | 0 |
+| Left hand | 53 frames, up to 0.09 m | 0 |
+| Right hand | 24 frames, up to 0.39 m | 0 |
+| Centre of the racket strings | 18 frames, up to 0.06 m | 0 |
+
+The implementing agent also reported: around contact with a ball almost on the wall, the racket tip still crosses it in 16 frames, by up to 0.11 m; one high backhand volley meets the ball 0.11 m from the centre of the strings, against 0.06 m before; a knee crosses by up to 0.06 m in 8 frames.
+
 ## Limits
 
 - After contact the movement simulation lets the player drift outward for about 0.3 s before returning to the T. That is physics and was left alone.
