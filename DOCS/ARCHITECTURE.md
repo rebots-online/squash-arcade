@@ -569,7 +569,7 @@ The skinned body in `src/lifelike_body.js` is the standard look. The original at
 
 Sources: Squash Canada, [Grip, Ready Position and Swing](https://squash.ca/wp-content/uploads/2020/10/Grip-Ready-Position-and-Swing.pdf) and [Gameplay](https://squash.ca/wp-content/uploads/2020/10/Gameplay.pdf). They teach: a ready position about one and a half racquet lengths behind the short line; a split step as the opponent starts the stroke; moving as soon as the ball's direction is known, in as few steps as possible, smooth and balanced; when going back, pivot first and then step; recovering to the T unless the ball is there; clearing the opponent. They don't describe circling step by step, so that part below is this project's reading of the operator's words.
 
-Measured before the change (three seeded matches): recovery took 4 steps at the median and 6 at the 90th percentile, with the same foot stepping twice running in about 20% of steps, because the stroke and the running gait each planned their own steps.
+Measured before the change (three seeded matches): long approaches took 3 steps at the median and 5 at the 90th percentile, the opposite foot stepped last in 86% of them, and in recovery the same foot stepped twice running in 19% of steps, because the stroke and the running gait each planned their own steps.
 
 **One step sequence.** `footwork()` in `src/athletes.js` owns every step except the lead shoe's step into contact, which stays with `StrokeMotion`. The order for one exchange is fixed:
 
