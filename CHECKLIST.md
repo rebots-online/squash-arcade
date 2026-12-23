@@ -35,6 +35,15 @@ Template v1.0, Admin-Manual 509da69f. Project: Squash Arcade. Owner: Robin. Adde
 - [ ] **UI-03 · Visual regression (SC10)** — Accept when the rubric identifies the approved baseline, comparison states, device or viewport matrix, evidence location and disposition of visual differences for each affected surface.
 <!-- END SC8 v1.0 -->
 
+## TASK-66 — Traditional side-on swing that carries into the recovery
+
+- **Status**: [ ]
+- **Dependencies**: architecture 1b503ff; shares `footwork` with TASK-65, so one coder does both.
+- **Requirements**: SQUASH-LIFELIKE-001, "Traditional swing" table.
+- **Files**: src/squash/StrokeMotion.js (`update` yaw targets only, plus two constants); src/athletes.js (`footwork` facing only); tests/stroke-motion.test.mjs (only assertions that state the replaced 55 degree angle). Read-only: PlayerMovement, BallPhysics, ShotController, racket_kinematics, RacketGrip.
+- **Do**: (1) Replace the literal 55 degree contact target with `CONTACT_YAW` (78 degrees) and both follow-through targets of 0.16 rad with `THROUGH_YAW` (25 degrees) past the front wall. (2) In `footwork`, let the wind-up reach full weight for a near ball while travelling: combine the existing remaining-distance factor with `1 - smoothstep(ball distance, 1.2, 2.2)` by maximum. (3) After a stroke, while travel still points to the hitting side, face `ready` rather than the travel direction, so the turn never reverses. Overhead strokes, step timing, shoe planting, contact timing and positions stay as they are.
+- **Accept**: `node scripts/observe-lifelike.mjs stats` reports: position trace -1081932899 and score 4-3, unchanged; median contact angle 75 to 80; at least 85% of ground strokes start 60 degrees or more side-on; opposite shoe in front in every stroke; median turning back within 0.6 s is 0 and the 90th percentile at most 10 degrees. No unit test added. Lint clean.
+
 ## TASK-65 — Match camera by device, facing the front wall, readable Studio Dark
 
 - **Status**: [ ]
@@ -42,7 +51,7 @@ Template v1.0, Admin-Manual 509da69f. Project: Squash Arcade. Owner: Robin. Adde
 - **Requirements**: SQUASH-LIFELIKE-001; §4.7 match camera table; "Facing" and "Studio Dark visibility".
 - **Files**: src/squash/CourtCamera.js; src/squash/TuningConfig.js; src/game_engine.js (`_closeCamera` and its import only); src/athletes.js (`footwork` only); src/squash/CourtLook.js (`LOOKS.studio_dark` only). Read-only: StrokeMotion, PlayerMovement, BallPhysics, RulesEngine, CourtGeometry.
 - **Do**: (1) Export `usesCloseCamera(setting, aspect, coarsePointer)` from CourtCamera: `'close'` true, `'court'` false, otherwise `!coarsePointer && aspect >= 1.2`. Set the `matchCamera` default to `'auto'` with a comment naming the three values. `_closeCamera(mode)` stays limited to RALLY_CAM and calls the function with `this.camera.aspect` and one MediaQueryList for `(pointer: coarse)` held by the engine. (2) In `footwork`, limit the travelling facing to `MAX_TURN` (80 degrees) either side of PI. Side when travel has a backward component comes from `gait.side`, fixed at run start or cut; forward travel uses its natural side. Leave ready, wall, wind-up, gait distance, step count, shoe targets and swing yaw untouched. (3) Lighten the Studio Dark side walls and extend the two rear rim lights so that a dark-haired head in either front corner separates from the wall. Broadcast Night, court markings and exposure stay as they are.
-- **Accept**: Desktop 1280x720 rally uses the close view; phone 390x844 and 844x390 and a 700x900 desktop window show all four floor corners; resizing across 1.2 switches without reload. Travelling players never exceed 90 degrees from the front wall in rally play. Seeded 90-second ball and player positions equal those of 7d02641. Head and front wall readable in Studio Dark in both front corners. Lint clean. No unit tests. Evidence: DOCS/VERIFICATION/lifelike-match-20261222.md.
+- **Accept**: Desktop 1280x720 rally uses the close view; phone 390x844 and 844x390 and a 700x900 desktop window show all four floor corners; resizing across 1.2 switches without reload. Travelling players never exceed 90 degrees from the front wall in rally play. `node scripts/observe-lifelike.mjs stats` keeps position trace -1081932899 and score 4-3, as at 7d02641. Head and front wall readable in Studio Dark in both front corners. Lint clean. No unit tests. Evidence: DOCS/VERIFICATION/lifelike-match-20261222.md.
 
 ## TASK-64 — Lifelike match: court themes, body, footwork and reach
 

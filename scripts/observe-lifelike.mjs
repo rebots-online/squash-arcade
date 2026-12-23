@@ -1,0 +1,106 @@
+// Observes the running game for DOCS/TEST_RUBRIC.md "Lifelike match" (L1-L5).
+// Start the game first: npx vite --port 47813 --host 127.0.0.1
+// Usage: node scripts/observe-lifelike.mjs [stats] [views] [strokes]
+// Needs Playwright. Pictures and measurements go to DOCS/VERIFICATION/lifelike-match/.
+import { createRequire } from 'node:module';
+import { execFileSync } from 'node:child_process';
+import { mkdirSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
+const require = createRequire(import.meta.url);
+let playwright;
+try { playwright = require('playwright'); }
+catch { playwright = require(execFileSync('npm', ['root', '-g'], { encoding: 'utf8' }).trim() + '/playwright'); }
+
+const BASE = process.env.GAME_URL ?? 'http://127.0.0.1:47813/';
+const OUT = fileURLToPath(new URL('../DOCS/VERIFICATION/lifelike-match/', import.meta.url));
+mkdirSync(OUT, { recursive: true });
+const asked = process.argv.slice(2);
+const want = name => !asked.length || asked.includes(name);
+const browser = await playwright.chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+
+/** A frozen, seeded game: it only advances through step(). */
+async function open(options, query = '') {
+  const page = await (await browser.newContext(options)).newPage();
+  page.on('pageerror', e => { console.log('PAGE ERROR', e.message); process.exitCode = 1; });
+  await page.addInitScript(() => {
+    let seed = 7, now = 1000, engine;
+    Math.random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const frame = requestAnimationFrame.bind(window);
+    window.requestAnimationFrame = f => frame(t => window.__hold || f(t));
+    performance.now = () => now; Date.now = () => 1.7e12 + now;
+    window.__start = () => { seed = 99; };
+    window.__step = () => { now += 1000 / 60; engine.update(1 / 60); };
+    Object.defineProperty(window, '__argonSquash', { configurable: true, get: () => engine, set: v => { engine = v; window.__hold = true; } });
+  });
+  await page.goto(BASE + query);
+  await page.waitForFunction(() => window.__argonSquash?.player?.lifelike && window.__argonSquash?.opponent?.lifelike, null, { timeout: 90000 });
+  await page.waitForTimeout(2500);
+  return page;
+}
+
+if (want('stats')) {
+  const page = await open({ viewport: { width: 320, height: 240 } });
+  console.log(await page.evaluate(() => {
+    const e = window.__argonSquash, DEG = 180 / Math.PI;
+    // The original star effects draw from the same random numbers as the AI;
+    // leave them on so a trace can be compared across versions.
+    for (const n of ['spawnStarBurst', 'spawnImpactBurst']) {
+      const f = Object.getPrototypeOf(e.swingVfx)[n];
+      e.swingVfx[n] = function (...a) { return f.apply(e.swingVfx, a); };
+    }
+    e.plainEffects = false;
+    window.__start();
+    const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
+    const travel = { player: [0, 0, 0], opponent: [0, 0, 0] }, strokes = [], open = {};
+    let hash = 0;
+    for (let i = 0; i < 5400; i++) {
+      window.__step();
+      for (const v of [e.ball.pos, e.ball.vel, e.player.pos, e.opponent.pos]) for (const c of [v.x, v.y, v.z]) hash = (hash * 31 + Math.round(c * 1e6)) | 0;
+      if (e.phase !== 'RALLY') { delete open.player; delete open.opponent; continue; }
+      for (const who of ['player', 'opponent']) {
+        const a = e[who], m = a.strokeMotion, off = wrap(a.root.rotation.y - Math.PI) * DEG;
+        if (m.phase !== 'swing' && m.phase !== 'recover') {
+          const t = travel[who]; t[0]++; if (Math.abs(off) > 90.5) t[1]++; t[2] = Math.max(t[2], Math.abs(off));
+        }
+        let s = open[who];
+        if (m.phase === 'swing' && m.side !== 'overhead' && (!s || s.age > 6 && m.elapsedSec < .03)) {
+          const sign = (m.side === 'backhand' ? 1 : -1) * (m.handedness === 'left' ? -1 : 1);
+          s = open[who] = { sign, start: wrap(m.startYawRad - Math.PI) * DEG * sign, age: 0, back: 0, last: null, lead: m.leadFoot };
+          strokes.push(s);
+        }
+        if (!s) continue;
+        s.age++;
+        const turn = off * s.sign;               // 90 is square to the side wall, 0 faces the front wall
+        if (m.phase === 'swing') s.side = Math.max(s.side ?? -180, turn);
+        if (m.contactEmitted && s.contact === undefined) {
+          s.contact = turn; s.at = s.age; s.from = a.pos.clone();
+          const z = n => a.rig[n === 'left' ? 'footLPivot' : 'footRPivot'].getWorldPosition(a.pos.clone()).z;
+          s.ahead = z(m.supportFoot) - z(m.leadFoot);
+        }
+        if (s.contact !== undefined && s.age - s.at <= 36) {
+          if (s.last !== null) s.back += Math.max(0, wrap((turn - s.last) / DEG) * DEG);
+          s.last = turn; s.end = turn;
+          if (!s.first && m.feet) for (const [n, f] of Object.entries(m.feet)) if (f.step && f.step.start > m.contactDelaySec) s.first = n;
+        }
+      }
+    }
+    const done = strokes.filter(s => s.contact !== undefined), n = done.length;
+    const mid = k => { const v = done.map(s => s[k]).sort((a, b) => a - b); return [.1, .5, .9].map(q => Math.round(v[Math.floor(q * (n - 1))])).join(' / '); };
+    const share = f => `${done.filter(f).length} of ${n}`;
+    return [
+      `position trace ${hash}, score ${e.score.playerPoints}-${e.score.opponentPoints}`,
+      ...Object.entries(travel).map(([w, t]) => `${w}: ${(100 * t[1] / t[0]).toFixed(1)}% of ${t[0]} frames between strokes turned past 90 degrees from the front wall, largest ${t[2].toFixed(0)}`),
+      `ground strokes ${n}. Body angle, 90 = square to the side wall, 0 = facing the front wall (10th / 50th / 90th percentile)`,
+      `  as the swing starts ${mid('start')}`, `  most side-on during the swing ${mid('side')}`,
+      `  at contact ${mid('contact')}`, `  0.6 s after contact ${mid('end')}`,
+      `  turning back against the swing within 0.6 s, degrees ${mid('back')}`,
+      `  starts at least 60 degrees side-on: ${share(s => s.start >= 60)}`,
+      `  opposite shoe nearer the front wall at contact: ${share(s => s.ahead > .05)}`,
+      `  first step after contact: rear shoe ${share(s => s.first && s.first !== s.lead)}, front shoe ${share(s => s.first === s.lead)}, none during the swing ${share(s => !s.first)}`
+    ].join('\n');
+  }));
+  await page.context().close();
+}
+
+await browser.close();
