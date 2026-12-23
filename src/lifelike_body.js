@@ -1,15 +1,35 @@
-// TRIAL: one continuous skinned human driven by the existing athlete rig.
+// One continuous skinned human driven by the existing athlete rig.
 // Reads the finished hip, grip and shoe targets. It never writes to
-// gameplay state, the racket or the original pivots. Enable with ?body=lifelike.
+// gameplay state, the racket or the original pivots. ?body=classic switches back.
 import * as T from 'three';
 import { GLTFLoader } from '../assets/vendor/GLTFLoader.js';
 
 const V = (x=0,y=0,z=0) => new T.Vector3(x,y,z);
-export const lifelikeBody = typeof location !== 'undefined'
-  && new URLSearchParams(location.search).get('body') === 'lifelike';
+function initialChoice() {
+  // Node has no page to show a body on, and no way to fetch the model.
+  if (typeof location === 'undefined') return false;
+  const known = v => v === 'lifelike' || v === 'classic';
+  let choice = new URLSearchParams(location.search).get('body');
+  if (!known(choice)) {
+    try { choice = localStorage.getItem('body'); } catch { choice = null; }
+  }
+  return choice !== 'classic';
+}
+export let lifelikeBody = initialChoice();
+
+export function chooseBody(lifelike) {
+  lifelikeBody = lifelike;
+  // Blocked storage only costs the memory of the choice, not the switch.
+  try { localStorage.setItem('body',lifelike ? 'lifelike' : 'classic'); } catch {}
+}
 
 let source;
-const load = () => source ??= new GLTFLoader().loadAsync('/assets/models/athlete.glb');
+// Relative so subfolder and Tauri builds resolve it. A failure is kept, and reported once.
+export const loadBody = () => source ??= new GLTFLoader().loadAsync('./assets/models/athlete.glb')
+  .catch(error => {
+    console.error('Lifelike body unavailable; keeping the original athlete',error);
+    return null;
+  });
 
 // Right-handed basis: x along the segment, y the hinge axis made square to it.
 const bx = V(), by = V(), bz = V(), m4 = new T.Matrix4();
@@ -68,51 +88,85 @@ function materials(kit) {
   };
 }
 
-export function attachBody(actor) {
+export function setBody(actor, lifelike) {
+  if (!actor.rig) return;
+  actor.wantsLifelike = lifelike;
+  if (actor.lifelike) showBody(actor);
+  else if (lifelike) loadBody().then(gltf => {
+    // Built after the caller finishes, so the YOU jersey marks already exist.
+    if (!gltf) return;
+    actor.lifelike ??= buildBody(actor,gltf);
+    showBody(actor);
+  }).catch(error => console.error('Lifelike body could not be built',error));
+}
+
+function showBody(actor) {
+  const body = actor.lifelike, on = actor.wantsLifelike;
+  if (body.group.visible === on) return;
+  body.group.visible = on;
+  if (on) body.restore = hideClassic(actor);
+  else body.restore();
+}
+
+// Hide only the parts replaced here: the photo head and court shoes stay.
+// Returns the way back to exactly what was showing before.
+function hideClassic(actor) {
+  const {rig} = actor, undo = [];
+  const hide = o => {
+    const was = o.visible;
+    o.visible = false;
+    undo.push(() => { o.visible = was; });
+  };
+  for (const part of rig.limbs) {
+    hide(part.upper); hide(part.lower);
+    if (part.arm) part.end.children.forEach(hide);
+  }
+  for (const c of rig.hipPivot.children) {
+    if (c === actor.parts.head) continue;
+    if (/^YouJersey/.test(c.name)) {
+      const was = c.position.z;
+      c.position.z = Math.sign(was)*.166;
+      undo.push(() => { c.position.z = was; });
+    } else hide(c);
+  }
+  return () => undo.forEach(f => f());
+}
+
+function buildBody(actor, gltf) {
   const {rig, model} = actor;
-  load().then(gltf => {
-    const body = actor.lifelike = {bones:{}, rest:{}, side:{}};
-    const mats = materials(rig.kit), nodes = [], inverse = [];
-    const group = body.group = new T.Group();
-    group.name = 'LifelikeBody';
-    gltf.scene.updateMatrixWorld(true);
-    const meshes = [];
-    gltf.scene.traverse(o => { if (o.isSkinnedMesh) meshes.push(o); });
-    for (const b of meshes[0].skeleton.bones) {
-      const bone = new T.Bone();
-      bone.name = b.name; bone.matrixAutoUpdate = false;
-      body.bones[b.name] = bone; nodes.push(bone); group.add(bone);
-      const h = b.getWorldPosition(V());
-      body.rest[b.name] = {h, t:V().fromArray(b.userData.tail)};
-      inverse.push(new T.Matrix4().makeTranslation(-h.x,-h.y,-h.z));
-    }
-    const skeleton = new T.Skeleton(nodes,inverse);
-    for (const s of meshes) {
-      const mesh = new T.SkinnedMesh(s.geometry,mats[s.name]);
-      mesh.name = s.name;
-      mesh.castShadow = mesh.receiveShadow = true;
-      mesh.frustumCulled = false;
-      group.add(mesh);
-      mesh.bind(skeleton,new T.Matrix4());
-    }
-    for (const s of ['l','r']) body.side[s] = restSide(body.rest,s);
-    // Hide only the parts replaced here: the photo head and court shoes stay.
-    for (const part of rig.limbs) {
-      part.upper.visible = part.lower.visible = false;
-      if (part.arm) part.end.children.forEach(c => { c.visible = false; });
-    }
-    rig.hipPivot.children.forEach(c => {
-      if (c === actor.parts.head) return;
-      if (/^YouJersey/.test(c.name)) c.position.z = Math.sign(c.position.z)*.166;
-      else c.visible = false;
-    });
-    model.add(group);
-    // Pose whenever matrices refresh, so point replays follow the rig as well.
-    group.updateMatrixWorld = function(force) {
-      poseBody(actor);
-      T.Group.prototype.updateMatrixWorld.call(this,force);
-    };
-  }).catch(error => console.error('Lifelike body unavailable; keeping the original athlete',error));
+  const body = {bones:{}, rest:{}, side:{}};
+  const mats = materials(rig.kit), nodes = [], inverse = [];
+  const group = body.group = new T.Group();
+  group.name = 'LifelikeBody';
+  group.visible = false;
+  gltf.scene.updateMatrixWorld(true);
+  const meshes = [];
+  gltf.scene.traverse(o => { if (o.isSkinnedMesh) meshes.push(o); });
+  for (const b of meshes[0].skeleton.bones) {
+    const bone = new T.Bone();
+    bone.name = b.name; bone.matrixAutoUpdate = false;
+    body.bones[b.name] = bone; nodes.push(bone); group.add(bone);
+    const h = b.getWorldPosition(V());
+    body.rest[b.name] = {h, t:V().fromArray(b.userData.tail)};
+    inverse.push(new T.Matrix4().makeTranslation(-h.x,-h.y,-h.z));
+  }
+  const skeleton = new T.Skeleton(nodes,inverse);
+  for (const s of meshes) {
+    const mesh = new T.SkinnedMesh(s.geometry,mats[s.name]);
+    mesh.name = s.name;
+    mesh.castShadow = mesh.receiveShadow = true;
+    mesh.frustumCulled = false;
+    group.add(mesh);
+    mesh.bind(skeleton,new T.Matrix4());
+  }
+  for (const s of ['l','r']) body.side[s] = restSide(body.rest,s);
+  model.add(group);
+  // Pose whenever matrices refresh, so point replays follow the rig as well.
+  group.updateMatrixWorld = function(force) {
+    if (group.visible) poseBody(actor);
+    T.Group.prototype.updateMatrixWorld.call(this,force);
+  };
+  return body;
 }
 
 const HAND = ['index','middle','ring','pinky'];
