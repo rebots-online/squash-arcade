@@ -34,7 +34,7 @@ export const LOOKS = {
       floor: {map:null, color:0x26292e, roughness:.55, metalness:0, envMapIntensity:.7},
       arenaFloor: {color:0x010101, roughness:1, envMapIntensity:0},
       frontWall: {color:0x3d424b, roughness:.6, metalness:0, clearcoat:0, envMapIntensity:.9},
-      sideWall: {color:0x1b1e23, opacity:1, transparent:false, depthWrite:true, roughness:.6, metalness:0, envMapIntensity:.5},
+      sideWall: {color:0x30343a, opacity:1, transparent:false, depthWrite:true, roughness:.6, metalness:0, envMapIntensity:.7},
       backGlass: {color:0x9fc0e0, opacity:.04, roughness:.03},
       tinPlate: {color:0x5a5f67, metalness:.1, roughness:.6},
       courtLine: {color:0xd9dde2}, outLine: {color:0x8e2428}, backOutLine: {color:0x8e2428, transparent:true, opacity:.28, depthWrite:false}
@@ -43,8 +43,8 @@ export const LOOKS = {
       {type:'hemi', sky:0x9db4d8, ground:0x15171b, power:.95},
       {type:'sun', color:0xffeedd, power:.55, at:[1,5,12]},
       {type:'spot', color:0xfff2df, power:330, at:[.6,8.6,1.2], to:[-.3,0,-.4], angle:.62, soft:.8, reach:20, shadow:true},
-      {type:'spot', color:0x9fc4ff, power:60, at:[-3,5.5,-4.6], to:[0,.8,1.2], angle:.75, soft:.7, reach:18},
-      {type:'spot', color:0x9fc4ff, power:60, at:[3,5.5,-4.6], to:[0,.8,1.2], angle:.75, soft:.7, reach:18},
+      {type:'spot', color:0x9fc4ff, power:80, at:[-3,5.5,-4.6], to:[0,.8,1.2], angle:1.1, soft:.7, reach:18},
+      {type:'spot', color:0x9fc4ff, power:80, at:[3,5.5,-4.6], to:[0,.8,1.2], angle:1.1, soft:.7, reach:18},
       {type:'spot', color:0xbcd0ee, power:75, at:[0,7,-1], to:[0,1.6,-4.9], angle:.8, soft:1, reach:14}
     ]
   }

@@ -116,7 +116,7 @@ export const DEFAULT_TUNING_PARAMS = {
 
   // --- 4. Court & Rules Configuration ---
   rulesAndView: {
-    matchCamera: 'court',           // 'close' follows the players | 'court' keeps the whole court in frame
+    matchCamera: 'auto',            // 'auto' (close on desktop, whole court on phones) | 'close' follows the players | 'court' keeps the whole court in frame
     courtTheme: 'psa_glass',        // 'psa_glass' (Broadcast night) | 'studio_dark' | 'hardwood_club' | 'neon_studio'
     scoringMode: 'PAR_11',          // 'PAR_11' | 'ARCADE_5' | 'HIHO_9'
     tinHeightMeters: 0.48,          // 0.48m club / 0.43m PSA pro

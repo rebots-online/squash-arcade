@@ -22,6 +22,13 @@ function retreat({targetPos,targetLook,aspect,fov,points,wide,high}) {
   return {targetPos:targetLook.clone().addScaledVector(back,distance+.02),targetLook:targetLook.clone()};
 }
 
+/** Rally view: 'close' and 'court' force one; otherwise wide screens with a fine pointer go close. */
+export function usesCloseCamera(setting, aspect, coarsePointer) {
+  if (setting === 'close') return true;
+  if (setting === 'court') return false;
+  return !coarsePointer && aspect >= 1.2;
+}
+
 /** Contain the complete court. */
 export function fitCourtCamera({targetPos,targetLook,aspect=16/9,fov=48}) {
   return retreat({targetPos,targetLook,aspect,fov,points:COURT_CAMERA_POINTS,wide:.9,high:.68});

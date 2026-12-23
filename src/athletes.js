@@ -239,6 +239,8 @@ export function attachAthlete(actor,side) {
   if(lifelikeBody) attachBody(actor);
 }
 
+const MAX_TURN = Math.PI/2;   // furthest a travelling body turns from the front wall: square to the side wall
+
 // Hold support shoes in court coordinates. The engine writes final yaw after
 // animate(), so convert anchors to the final local frame again in finishPose.
 function placeShoe(actor, leg) {
@@ -259,7 +261,7 @@ function footwork(actor, dt, run, load, ball) {
   const {clamp, smoothstep} = T.MathUtils;
   const gait = rig.gait ??= {
     last:pos.clone(), yaw:actor.root.rotation.y,
-    index:-1, distance:0, path:0, side:0, moving:false
+    index:-1, distance:0, path:0, side:0, struck:0, moving:false
   };
   const dx = pos.x-gait.last.x, dz = pos.z-gait.last.z;
   const moved = Math.hypot(dx,dz);
@@ -313,10 +315,23 @@ function footwork(actor, dt, run, load, ball) {
   const wall = gait.wall || (loaded ? (motion.leadFoot === 'left' ? 1 : -1) : gait.side);
   const ready = Math.PI - Math.atan2(ball.pos.x-pos.x,3.5)*.28;
   let facing = ready;
-  if (travelling) facing = Math.atan2(gait.fx,gait.fz);
+  // After a stroke the body keeps turning the same way round: never back
+  // toward the hitting side while the player still drifts outward.
+  if (swinging) gait.struck = motion.side === 'overhead' ? 0 : motion.leadFoot === 'left' ? 1 : -1;
+  else if (receiving || (travelling && gait.fx*gait.struck <= 0)) gait.struck = 0;
+  if (travelling && !gait.struck) {
+    // Chest toward the front wall. Moving back, hold the side chosen at the
+    // start of the run so a nearly straight retreat cannot flip the body.
+    const side = gait.fz > 0 ? gait.side : Math.sign(gait.fx);
+    facing = Math.PI - side*Math.min(MAX_TURN,Math.acos(clamp(-gait.fz,-1,1)));
+  }
   const turn = gait.wall && gait.arrived ? 1 : closing ? 1-smoothstep(remaining,.18,1.35) : 0;
-  const windup = loaded ? motion.prepareWeight * (travelling ? 1-smoothstep(remaining,.35,1.5) : 1) : 0;
-  const toward = (a,b,w) => a + Math.atan2(Math.sin(b-a),Math.cos(b-a))*w;
+  const near = 1-smoothstep(Math.hypot(ball.pos.x-pos.x,ball.pos.z-pos.z),1.2,2.2);
+  const windup = loaded ? Math.max(near,motion.prepareWeight * (travelling ? 1-smoothstep(remaining,.35,1.5) : 1)) : 0;
+  // Blend offsets from PI, not the shortest difference, so a 180-degree turn
+  // always passes through the front wall and never the back.
+  const off = (x) => Math.atan2(Math.sin(x-Math.PI),Math.cos(x-Math.PI));
+  const toward = (a,b,w) => Math.PI + off(a) + (off(b)-off(a))*w;
   if (turn || windup) facing = toward(facing,wall*Math.PI/2,Math.max(turn,windup));
   if (!swinging) {
     gait.yaw = toward(gait.yaw,facing,1-Math.exp(-dt*17));

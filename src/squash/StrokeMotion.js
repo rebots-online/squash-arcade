@@ -6,13 +6,20 @@ import { getRacketRimWorldPoints } from '../racket_kinematics.js';
 // The rig's eyes and chest face local +Z; PI turns them toward the front wall.
 const FORWARD_YAW = Math.PI;
 const CONTACT_PROGRESS = 0.34;
+// Body angles from the front wall: still side-on at contact, then past the
+// front wall and across the body by the end of the follow-through.
+const CONTACT_YAW = THREE.MathUtils.degToRad(78);
+const THROUGH_YAW = THREE.MathUtils.degToRad(25);
 const clamp = THREE.MathUtils.clamp;
 const smooth = (v) => {
   const u = clamp(v, 0, 1);
   return u * u * (3 - 2 * u);
 };
-const angleDelta = (from, to) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
-const mixAngle = (from, to, weight) => from + angleDelta(from, to) * weight;
+// Blend offsets from the front wall, not the shortest difference, so a
+// 180-degree turn never passes through the back wall.
+const frontOffset = (yaw) => Math.atan2(Math.sin(yaw - FORWARD_YAW), Math.cos(yaw - FORWARD_YAW));
+const mixAngle = (from, to, weight) =>
+  FORWARD_YAW + frontOffset(from) + (frontOffset(to) - frontOffset(from)) * weight;
 
 function motionFor(actor) {
   if (!actor.strokeMotion) {
@@ -249,15 +256,15 @@ export class StrokeMotion {
           const load = smooth(u / 0.35);
           const open = smooth((u - 0.35) / 0.65);
           const loadingYaw = mixAngle(motion.startYawRad, loadedYaw, load);
-          motion.yawRad = mixAngle(loadingYaw, FORWARD_YAW + sign * THREE.MathUtils.degToRad(55), open);
+          motion.yawRad = mixAngle(loadingYaw, FORWARD_YAW + sign * CONTACT_YAW, open);
         } else {
-          motion.yawRad = mixAngle(FORWARD_YAW + sign * THREE.MathUtils.degToRad(55), FORWARD_YAW - sign * 0.16,
+          motion.yawRad = mixAngle(FORWARD_YAW + sign * CONTACT_YAW, FORWARD_YAW - sign * THROUGH_YAW,
             smooth(afterContact / motion.followThroughSec));
         }
       }
     } else {
       if (motion.phase !== 'recover') {
-        motion.recoverYawRad = motion.side === 'overhead' ? motion.yawRad : FORWARD_YAW - sign * 0.16;
+        motion.recoverYawRad = motion.side === 'overhead' ? motion.yawRad : FORWARD_YAW - sign * THROUGH_YAW;
         motion.yawRad = motion.recoverYawRad;
       }
       motion.phase = 'recover';

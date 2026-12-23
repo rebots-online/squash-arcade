@@ -30,7 +30,7 @@ import { StrokeMotion } from './squash/StrokeMotion.js';
 import { planVolleyContact } from './squash/VolleyPlanner.js';
 import { PointPresentation } from './squash/PointPresentation.js';
 import { evaluateServeSetup } from './squash/ServeSetup.js';
-import { fitActionCamera, fitCourtCamera } from './squash/CourtCamera.js';
+import { fitActionCamera, fitCourtCamera, usesCloseCamera } from './squash/CourtCamera.js';
 import { OpponentAI } from './squash/OpponentAI.js';
 import { IntroDirector } from './squash/IntroDirector.js';
 import { TuningPanel } from './squash/TuningPanel.js';
@@ -4054,7 +4054,9 @@ export class ArgonTennisEngine {
   }
 
   _closeCamera(mode) {
-    return mode === 'RALLY_CAM' && this.tuningStore.params.rulesAndView.matchCamera !== 'court';
+    if (mode !== 'RALLY_CAM') return false;
+    this.coarsePointer ??= window.matchMedia('(pointer: coarse)');
+    return usesCloseCamera(this.tuningStore.params.rulesAndView.matchCamera, this.camera.aspect, this.coarsePointer.matches);
   }
 
   _fitMatchCamera(mode, targetPos, targetLook) {
