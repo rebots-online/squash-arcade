@@ -521,6 +521,18 @@ The continuous body in `src/lifelike_body.js` is on by default; `?body=classic` 
 
 **Facing.** Squash players face the front wall, not each other. While travelling, `footwork()` in `src/athletes.js` turns the body toward the direction of travel but never more than `MAX_TURN` = 80 degrees from the front wall (root yaw PI). A player moving back therefore side-steps or backs up with the chest toward the front wall. The turning side is chosen when a run starts, from `gait.side`, and held until the next run or cut, so the body does not flip when travel is nearly straight back. Court positions, step count, step timing, the wall-side stance (90 degrees) and the stroke's own rotation do not change. The feet already step along the travel direction in court coordinates.
 
+**Traditional swing (operator direction, 22 December 2026).** The swing begins with the player square to the side wall, sideways to the front wall, swinging off the opposite foot, with momentum across the body that continues as they recover the T. This replaces the 55 degree contact angle of TASK-46. Angles are measured from the front wall toward the hitting side.
+
+| Moment | Body angle | Owner |
+|---|---|---|
+| Ball within reach, before the swing | 90: the wind-up reaches it even while the player is still travelling, once the ball is near | `footwork()` in `src/athletes.js` |
+| Loading | 90 | `StrokeMotion.update` |
+| Contact | `CONTACT_YAW` = 78, still side-on, opposite shoe planted in front | `StrokeMotion.update` |
+| End of follow-through | `THROUGH_YAW` = 25 past the front wall, across the body | `StrokeMotion.update` |
+| Recovery | Continues the same way round toward the T; never turns back to the hitting side while the player drifts outward from the stroke | `footwork()` |
+
+The rear shoe comes through as the first recovery step. These are pose changes. Ball flight, contact time, contact point, court positions and movement speed stay as they are. Observed limit: after contact the movement simulation lets the player drift outward for about 0.3 s before returning. Changing that is a physics change and needs the operator's decision.
+
 **Studio Dark visibility.** Players' heads and the front wall must stay distinct from the surroundings. The side walls are a lighter charcoal than the background, and the two rear rim lights reach the front corners. These are values in `LOOKS.studio_dark` only.
 
 **Observed and not changed.** The two players can pass within about 0.5 m of each other near the T and overlap on screen. That comes from the movement simulation, which this change does not touch.
