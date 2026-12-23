@@ -232,16 +232,23 @@ export class PlayerMovement {
     const recoveryScale = isRecoveringToT ? Number(ma.tRecoverySpeedScale ?? 0.86) : 1.0;
     const maxSpeed = Math.min(baseMaxSpeed, actor.maxSpeed || baseMaxSpeed) * recoveryScale;
 
-    const locomotionTarget = actor.strokeMotion?.phase === 'swing' && actor.strokeMotion.stepTargetWorld
+    // The stroke's step target holds only until contact; through the follow-through
+    // the planted front foot pushes off toward targetPos, normally the T.
+    const swinging = actor.strokeMotion?.phase === 'swing';
+    const pushingOff = swinging && actor.strokeMotion.contactEmitted;
+    const locomotionTarget = swinging && !pushingOff && actor.strokeMotion.stepTargetWorld
       ? actor.strokeMotion.stepTargetWorld : actor.targetPos;
     const dx = locomotionTarget.x - actor.pos.x;
     const dz = locomotionTarget.z - actor.pos.z;
     const dist = Math.hypot(dx, dz);
 
     if (dist > 0.04) {
-      // Smooth arrival deceleration within 0.55m of target
-      const arrivalRamp = Math.min(1.0, dist / 0.55);
-      const targetSpeed = maxSpeed * arrivalRamp;
+      // Returning to the T, brake in time to stop on it: the linear ramp starts too late
+      // at recovery speed and overshoots. 0.85 keeps braking within the acceleration limit.
+      // Approaches to the ball keep the linear slow-down within 0.55m of the target.
+      const targetSpeed = isRecoveringToT
+        ? Math.min(maxSpeed, Math.sqrt(2 * 0.85 * accel * dist))
+        : maxSpeed * Math.min(1.0, dist / 0.55);
       _desiredVel.set((dx / dist) * targetSpeed, 0, (dz / dist) * targetSpeed);
     } else {
       _desiredVel.set(0, 0, 0);
@@ -251,7 +258,7 @@ export class PlayerMovement {
     const dvX = _desiredVel.x - actor.vel.x;
     const dvZ = _desiredVel.z - actor.vel.z;
     const dvMag = Math.hypot(dvX, dvZ);
-    const maxDv = accel * dt;
+    const maxDv = accel * (pushingOff ? Number(ma.recoveryPushOff ?? 1.6) : 1) * dt;
 
     if (dvMag > maxDv && dvMag > 1e-5) {
       actor.vel.x += (dvX / dvMag) * maxDv;

@@ -389,7 +389,17 @@ function footwork(actor, dt, run, load, ball) {
   if (travelling && final && receiving && gait.distance > .28 && gait.fraction > .52) {
     gait.arrived = true;
   }
-  if (travelling && !moving && gait.fraction >= 1) gait.moving = false;
+  if (travelling && !moving && gait.fraction >= 1) {
+    const trail = rig.legs.find(leg => leg.sign !== gait.swing);
+    const behind = Math.hypot(trail.anchor.x-trail.home.x, trail.anchor.z-trail.home.z);
+    // A clean stop can leave the back shoe behind: add one closing step to
+    // bring it under the hips. A receiver keeps the stance as it landed.
+    if (!receiving && behind > .12) {
+      gait.steps = index+2;
+      gait.path = gait.steps*span;
+      gait.distance = (index+1)*span;
+    } else gait.moving = false;
+  }
   if (!receiving && !swinging) gait.arrived = false;
   if (swinging) gait.yaw = motion.yawRad;
 }

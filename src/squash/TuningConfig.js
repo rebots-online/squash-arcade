@@ -92,6 +92,7 @@ export const DEFAULT_TUNING_PARAMS = {
     playerMaxSpeedMps: 6.8,         // Realistic squash sprint speed (m/s)
     playerAccelerationMps2: 18.5,   // Acceleration / lunge burst (m/s^2)
     tRecoverySpeedScale: 0.86,      // Recovery pace multiplier toward the T (never instantaneous)
+    recoveryPushOff: 1.6,           // Acceleration multiplier from contact to end of follow-through (front-foot push-off)
     tTargetZ: 0.92,                 // Z coordinate of tactical T recovery (just behind +0.565m short line)
     tTargetX: 0.0,                  // X coordinate of tactical T recovery
     aiAnticipationStrength: _envNum('VITE_SA_AI_ANTICIPATION', 0.68),   // How strongly AI leans based on pattern memory & windup disguise
