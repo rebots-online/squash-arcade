@@ -1,25 +1,58 @@
 ---
 doc_id: "ARGON-SQUASH-CHECKLIST-001"
-architecture: "DOCS/ARCHITECTURE.md v2.8.0"
-change_id: "SQUASH-RACQUET-001"
-status: "racquet source implemented; web release pending; red-shot ownership and stadium mark authorized"
-updated_at: "2026-12-21"
-source_baseline: "001b889ac42b332d88692717336fc22563b48e76"
-architecture_commit: "52dc768f35364ce79f910191275e90135d8da163"
+architecture: "DOCS/ARCHITECTURE.md v2.9.0"
+change_id: "SQUASH-LIFELIKE-001"
+status: "lifelike match in review; web release pending"
+updated_at: "2026-12-22"
+source_baseline: "4b5f639"
+architecture_commit: "c3b833f"
 target_execution_model: "GLM-5.3 or highest available non-reasoning deterministic executor"
 kstore_namespace: "mba.robin.squasharcade"
-acceptance_ref: "DOCS/TEST_RUBRIC.md#portrait-athlete-squash-racquet"
+acceptance_ref: "DOCS/TEST_RUBRIC.md#lifelike-match"
 ---
 
 # Squash Arcade — approved independent implementation checklist
 
 > **Recording reminder — complete (2026-12-21).** Asked Robin once whether a squash video or audio clip has been found for racquet hits and court sounds.
-Architecture: DOCS/ARCHITECTURE.md v2.8.0 (prior tasks retain their original contracts). User approved initial implementation on 2026-10-21; later requests are identified per item. Initial baseline: GitHub 7b1df9b. Historical tasks and operator gates remain in DOCS/HISTORY/CHECKLIST-before-smart-volleys.md; no older pending roadmap is silently included.
+Architecture: DOCS/ARCHITECTURE.md v2.9.0 (prior tasks retain their original contracts). User approved initial implementation on 2026-10-21; later requests are identified per item. Initial baseline: GitHub 7b1df9b. Historical tasks and operator gates remain in DOCS/HISTORY/CHECKLIST-before-smart-volleys.md; no older pending roadmap is silently included.
 
 Four states: `[ ]` unstarted -> `[/]` undertaking -> `[X]` implemented with verification -> `✅` independently semantically validated. AP1–4 adopted; AP5 remains draft. No test-only sibling task and no external live service in coder Accept.
 
 Current operator override: no automated tests for follow-up work. TASK-40–45 test commands below are historical completed-release instructions, not current gates. TASK-46–48 are independent on release 178584f; each includes its own implementation and focused browser observation. No task requires another follow-up task.
 
+
+<!-- BEGIN SC8 v1.0 -->
+## Portfolio requirements — SC8 v1.0
+
+Template v1.0, Admin-Manual 509da69f. Project: Squash Arcade. Owner: Robin. Added 22 December 2026 against architecture v2.9.0. Surfaces: web app, Linux desktop, Windows desktop, Android. No row is implemented or waived. The new menus are the next step of the lifelike plan; screens, files and rubric IDs are assigned there, before that step's architecture. HOME rows have no screen or owner module yet.
+
+- [ ] **HOME-01 · Entry and history (SC9)** — Accept when every first-use and returning Home exposes What's New, an eligible in-feed card and reachable history, including direct entry to an active workspace. No interruption, focus theft or fabricated content.
+- [ ] **HOME-02 · Publication and targeting (SC9)** — Accept when one authorized publisher can schedule, localize, target, withdraw and expire announcements across selected apps without a binary update. Release facts match the release manifest. Ineligible content stays hidden.
+- [ ] **HOME-03 · State and offline use (SC9)** — Accept when unread, read and dismissed states survive restart, revisions deduplicate, cached content respects expiry and core work continues offline. Push and login are optional.
+- [ ] **HOME-04 · Measurement (SC9)** — Accept when permitted impressions, opens, actions, dismissals and attributed outcomes use stable IDs, avoid duplicate counts and respect telemetry choices. With collection disabled, the full feature remains usable and sends no analytics.
+- [ ] **UI-01 · Design authority (SC10)** — Accept when each screen maps to accessible versioned design source, the product brand rules, semantic tokens and a named component implementation. Open: the Broadcast Night and Studio Dark screens are on a design canvas and are not yet frozen under `LIBS/UI/` (TC12).
+- [ ] **UI-02 · Interaction and accessibility (SC10)** — Accept when navigation, controls, focus, feedback, content states and supported input modes meet the product profile on each declared surface.
+- [ ] **UI-03 · Visual regression (SC10)** — Accept when the rubric identifies the approved baseline, comparison states, device or viewport matrix, evidence location and disposition of visual differences for each affected surface.
+<!-- END SC8 v1.0 -->
+
+## TASK-65 — Match camera by device, facing the front wall, readable Studio Dark
+
+- **Status**: [ ]
+- **Dependencies**: TASK-64 source 7d02641; architecture c3b833f.
+- **Requirements**: SQUASH-LIFELIKE-001; §4.7 match camera table; "Facing" and "Studio Dark visibility".
+- **Files**: src/squash/CourtCamera.js; src/squash/TuningConfig.js; src/game_engine.js (`_closeCamera` and its import only); src/athletes.js (`footwork` only); src/squash/CourtLook.js (`LOOKS.studio_dark` only). Read-only: StrokeMotion, PlayerMovement, BallPhysics, RulesEngine, CourtGeometry.
+- **Do**: (1) Export `usesCloseCamera(setting, aspect, coarsePointer)` from CourtCamera: `'close'` true, `'court'` false, otherwise `!coarsePointer && aspect >= 1.2`. Set the `matchCamera` default to `'auto'` with a comment naming the three values. `_closeCamera(mode)` stays limited to RALLY_CAM and calls the function with `this.camera.aspect` and one MediaQueryList for `(pointer: coarse)` held by the engine. (2) In `footwork`, limit the travelling facing to `MAX_TURN` (80 degrees) either side of PI. Side when travel has a backward component comes from `gait.side`, fixed at run start or cut; forward travel uses its natural side. Leave ready, wall, wind-up, gait distance, step count, shoe targets and swing yaw untouched. (3) Lighten the Studio Dark side walls and extend the two rear rim lights so that a dark-haired head in either front corner separates from the wall. Broadcast Night, court markings and exposure stay as they are.
+- **Accept**: Desktop 1280x720 rally uses the close view; phone 390x844 and 844x390 and a 700x900 desktop window show all four floor corners; resizing across 1.2 switches without reload. Travelling players never exceed 90 degrees from the front wall in rally play. Seeded 90-second ball and player positions equal those of 7d02641. Head and front wall readable in Studio Dark in both front corners. Lint clean. No unit tests. Evidence: DOCS/VERIFICATION/lifelike-match-20261222.md.
+
+## TASK-64 — Lifelike match: court themes, body, footwork and reach
+
+- **Status**: [X] (source pushed at 7d02641; Android, real-GPU and left-handed observation pending). This entry was written after the code, which departs from the architecture-then-checklist order.
+- **Dependencies**: [] (master 4b5f639, body trial).
+- **Requirements**: SQUASH-LIFELIKE-001; court theme is the player's choice, Broadcast Night first; steps and orientation come from the physics.
+- **Files**: src/squash/CourtLook.js (new); src/squash/SeatedCrowd.js (new); src/lifelike_body.js; src/athletes.js; src/squash/StrokeMotion.js; src/squash/RacketGrip.js; src/squash/CourtCamera.js; src/squash/TuningConfig.js; src/game_engine.js; src/hud_ui.js; index.html. Read-only: BallPhysics, RulesEngine, PlayerMovement, ShotController.
+- **Do**: Add Broadcast Night and Studio Dark as data over one shared court. Turn the continuous body on by default with `?body=classic` as the way back. Keep planted shoes planted, both down at contact with the lead shoe in front. Turn the racket about its string centre so the arm does not stretch.
+- **Accept**: Four themes selectable in the menu and switchable in play. Ball and player positions equal the previous code in a seeded trace. Match, replay and phone portrait run without page errors. Evidence: DOCS/VERIFICATION/lifelike-match-20261222.md.
+- **Still unobserved**: frame rate on Android and on a real GPU; left-handed play with the lifelike body.
 
 ## TASK-63 — Red owns shot chips; stadium uses Robin's supplied Roche logo
 
@@ -275,10 +308,3 @@ Package validation is separate from build automation. See [portrait verification
 ## Approach, recovery and racquet sound
 - [x] Check movement from the T to either rear corner and either side wall. In a 65-second Chromium demo simulation, 0 of 273 fast rear approach frames faced against travel. Full rear approaches showed alternating strides into a side-on plant. Redirects vary in step count and extreme reaches can still slide.
 - [x] Replace pitched hit effects with speed- and stroke-dependent rubber and string synthesis. Verify output, decay and mute routing. No personal recordings included.
-
-## Lifelike match
-- [x] Court theme is the player's choice: Broadcast Night and Studio Dark added beside the two original themes.
-- [x] Lifelike body on by default, feet and racket reach driven by the existing physics. A 90-second seeded trace matches the previous ball and player positions exactly.
-- [ ] Measure frame rate on Android and on a real GPU.
-- [ ] Check left-handed play with the lifelike body.
-- [ ] Decide whether the closer match camera replaces the whole-court view.
