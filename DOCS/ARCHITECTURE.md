@@ -533,6 +533,10 @@ The continuous body in `src/lifelike_body.js` is on by default; `?body=classic` 
 
 The rear shoe comes through as the first recovery step. These are pose changes. Ball flight, contact time, contact point, court positions and movement speed stay as they are. Observed limit: after contact the movement simulation lets the player drift outward for about 0.3 s before returning. Changing that is a physics change and needs the operator's decision.
 
+**Inside the court.** The swing's lean and lunge could carry the head and hands through a side wall: hidden in Studio Dark, visible through the glass in Broadcast Night. No part of the drawn player may pass a side wall. `keepInside(actor)` in `src/squash/RacketGrip.js`, called by `_updateAthlete` after the racket grip is placed and before `fitRacketToReach`, tips the trunk away from the near wall at the hips until a 0.12 m head clears it. `finishPose` applies the same limit after its own lean. `fitRacketToReach` keeps the hands 0.05 m inside: near contact by turning the racket about the centre of its strings, so the contact point stays put, and otherwise by carrying the racket closer. The free hand is clamped the same way. Root position, foot plants, contact time and the ball are not touched.
+
+**Seated crowd hair.** Hair is a cap concentric with the head and slightly larger, open at a clean hairline. Two crossing low-detail ellipsoids gave a jagged edge.
+
 **Studio Dark visibility.** Players' heads and the front wall must stay distinct from the surroundings. The side walls are a lighter charcoal than the background, and the two rear rim lights reach the front corners. These are values in `LOOKS.studio_dark` only.
 
 **Observed and not changed.** The two players can pass within about 0.5 m of each other near the T and overlap on screen. That comes from the movement simulation, which this change does not touch.

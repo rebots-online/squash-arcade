@@ -55,6 +55,7 @@ SQUASH-LIFELIKE-001 / TASK-64 and TASK-65; architecture v2.9.0. No unit tests. U
 | L2 | Phone 390x844 and 844x390 rally | All four floor corners visible in both orientations. |
 | L3 | Watch both players through several rallies, including recovery to the T | Chest stays toward the front wall while travelling; no sudden flip; shoes stay planted; both shoes down at contact. |
 | L3a | Slow the game; watch forehand and backhand from both players | Side-on before the swing and at contact, opposite foot in front, body turns across after the ball, rear foot comes through, and the turn carries on toward the T without reversing. |
+| L3b | Watch wide shots beside each side wall in both lifelike courts | Head, hands and racket stay inside the court; arms keep a natural length; spectators' hair has a clean edge. |
 | L4 | Switch all four court themes in play; in Studio Dark watch both front corners | Same court, camera and play in each; heads and front wall readable. |
 | L5 | Point replay, skip and return to play | Replay matches the rally; gameplay camera restored. |
 | L6 | Left-handed player; Android device; real GPU | Racket stays in the chosen hand; record the measured frame rate and device. |
