@@ -1,6 +1,6 @@
 // Observes the running game for DOCS/TEST_RUBRIC.md "Lifelike match" (L1-L5).
 // Start the game first: npx vite --port 47813 --host 127.0.0.1
-// Usage: node scripts/observe-lifelike.mjs [stats] [views] [strokes] [rallies]
+// Usage: node scripts/observe-lifelike.mjs [stats] [views] [strokes] [rallies] [steps] [gap]
 // SEED=1234 plays a different seeded match in stats.
 // Needs Playwright. Pictures and measurements go to DOCS/VERIFICATION/lifelike-match/.
 import { createRequire } from 'node:module';
@@ -35,7 +35,7 @@ async function open(options, query = '') {
     Object.defineProperty(window, '__argonSquash', { configurable: true, get: () => engine, set: v => { engine = v; window.__hold = true; } });
   });
   await page.goto(BASE + query);
-  await page.waitForFunction(() => window.__argonSquash?.player?.lifelike && window.__argonSquash?.opponent?.lifelike, null, { timeout: 90000 });
+  await page.waitForFunction(() => window.__argonSquash?.player?.lifelike && window.__argonSquash?.opponent?.lifelike, null, { timeout: 90000, polling: 200 });
   await page.waitForTimeout(2500);
   return page;
 }
@@ -180,6 +180,89 @@ if (asked.includes('rallies')) {
     `distance of the other player from the T at each hit: median ${mid(total.early).toFixed(2)} m`,
     `how points ended: ${Object.entries(reasons).sort((a, b) => b[1] - a[1]).map(([r, c]) => `${r} ${c}`).join(', ')}`
   ].join('\n'));
+}
+
+// The order, number and length of real shoe steps, from the other player's
+// contact to one's own (approach) and back (recovery).
+if (asked.includes('steps')) {
+  const all = (await Promise.all([99, 1234, 5150].map(async seed => {
+    const page = await open({ viewport: { width: 320, height: 240 } });
+    const got = await page.evaluate(seed => {
+      const e = window.__argonSquash, out = [], track = {};
+      window.__start(seed);
+      for (const who of ['player', 'opponent']) track[who] = { air: {}, mode: null };
+      for (let i = 0; i < 9000; i++) {
+        window.__step();
+        for (const who of ['player', 'opponent']) {
+          const a = e[who], s = track[who], m = a.strokeMotion;
+          if (e.phase !== 'RALLY') { s.mode = null; continue; }
+          const mode = e.ball.lastHitter === who ? 'recovery' : 'approach';
+          a.root.updateMatrixWorld(true);
+          const both = [];
+          for (const [name, pivot] of [['left', 'footLPivot'], ['right', 'footRPivot']]) {
+            const at = a.rig[pivot].getWorldPosition(a.pos.clone()), f = s.air[name] ??= { up: false };
+            const up = at.y - a.pos.y > .105;
+            if (up && !f.up) { f.from = at; f.began = i; f.split = false; }
+            if (up) both.push(f);
+            if (!up && f.up && s.mode) {
+              const step = { foot: name, long: Math.hypot(at.x - f.from.x, at.z - f.from.z), split: f.split };
+              // A step still in the air at contact belongs to the approach it ends.
+              (f.began < s.at && s.last ? s.last : s.now).steps.push(step);
+            }
+            f.up = up;
+          }
+          if (both.length === 2 && Math.hypot(a.vel.x, a.vel.z) < 2.5) both.forEach(f => { f.split = true; });
+          if (mode !== s.mode) {
+            if (s.now) { s.now.net = Math.hypot(a.pos.x - s.now.from.x, a.pos.z - s.now.from.z); s.now.lead = mode === 'recovery' ? m.leadFoot : null; s.now.high = m.side === 'overhead'; s.now.done = !!s.mode; }
+            s.last = s.mode ? s.now : null; s.mode = mode; s.at = i;
+            out.push(s.now = { mode, steps: [], from: a.pos.clone() });
+          }
+        }
+      }
+      return out.filter(o => o.done && !o.high);
+    }, seed);
+    await page.context().close();
+    return got;
+  }))).flat();
+  const at = (v, q) => [...v].sort((a, b) => a - b)[Math.floor(q * (v.length - 1))];
+  for (const mode of ['approach', 'recovery']) for (const [lo, hi] of [[0, .8], [.8, 1.6], [1.6, 2.6], [2.6, 9]]) {
+    const runs = all.filter(o => o.mode === mode && o.net >= lo && o.net < hi);
+    if (!runs.length) continue;
+    const real = runs.map(o => o.steps.filter(s => !s.split)), long = real.flatMap(r => r.map(s => s.long));
+    let twice = 0, pairs = 0; const order = {};
+    for (const r of real) {
+      for (let i = 1; i < r.length; i++) { pairs++; if (r[i].foot === r[i - 1].foot) twice++; }
+      const k = r.map(s => s.foot[0].toUpperCase()).join('') || '-'; order[k] = (order[k] ?? 0) + 1;
+    }
+    const lead = runs.filter((o, i) => real[i].at(-1)?.foot === o.lead).length;
+    console.log(`${mode} ${lo}-${hi} m, ${runs.length} runs: steps ${[.1, .5, .9].map(q => at(real.map(r => r.length), q)).join('/')} (10/50/90th), length ${at(long, .5)?.toFixed(2)} m, under 0.3 m ${(100 * long.filter(x => x < .3).length / long.length).toFixed(0)}%, same foot twice ${twice} of ${pairs}`
+      + (mode === 'approach' ? `, opposite foot last ${lead} of ${runs.length}, split step in ${runs.filter(o => o.steps.some(s => s.split)).length}` : '')
+      + `; ${Object.entries(order).sort((a, b) => b[1] - a[1]).slice(0, 6).map(x => x.join(' ')).join(', ')}`);
+  }
+}
+
+// How close the two players' centres come while a rally is on.
+if (asked.includes('gap')) {
+  const all = await Promise.all([[99, 1234], [5150, 777], [31337, 2026]].map(async seeds => {
+    const got = [];
+    for (const seed of seeds) {
+      const page = await open({ viewport: { width: 320, height: 240 } });
+      got.push(...await page.evaluate(seed => {
+        const e = window.__argonSquash, passes = [];
+        let now = null; window.__start(seed);
+        for (let i = 0, idle = 0; i < 36000 && idle < 2400; i++) {
+          window.__step(); idle = e.phase === 'RALLY' ? 0 : idle + 1;
+          const d = Math.hypot(e.player.pos.x - e.opponent.pos.x, e.player.pos.z - e.opponent.pos.z);
+          if (e.phase === 'RALLY' && d < .6) { if (now === null) passes.push(now = { d }); now.d = Math.min(now.d, d); } else now = null;
+        }
+        return passes.map(p => p.d);
+      }, seed));
+      await page.context().close();
+    }
+    return got;
+  }));
+  const d = all.flat();
+  console.log(`centres under 0.6 m: ${d.length} passes, under 0.45 m: ${d.filter(x => x < .45).length}, under 0.35 m: ${d.filter(x => x < .35).length}, closest ${Math.min(...d).toFixed(2)} m`);
 }
 
 const save = (name, url) => writeFileSync(OUT + name, Buffer.from(url.split(',')[1], 'base64'));
