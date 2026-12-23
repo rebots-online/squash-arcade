@@ -16,7 +16,10 @@ function person(lean,hands) {
   const chest = V(0,.40,-.02+lean), neck = V(0,.55,lean*1.25);
   const cloth = [ball(0,.10,-.02,.17,.13,.13), ball(chest.x,chest.y-.12,chest.z-lean*.35,.165,.20,.115), ball(chest.x,chest.y,chest.z,.195,.15,.115)];
   const skin = [bone(neck.clone().add(V(0,-.06,0)),neck.clone().add(V(0,.08,.01)),.055,.05), ball(neck.x,neck.y+.17,neck.z+.03,.075,.105,.092)];
-  const dark = [ball(neck.x,neck.y+.222,neck.z+.004,.079,.072,.084)];
+  // Hair: a cap around the same centre as the head, tilted back off the face.
+  const hair = new T.SphereGeometry(1,20,10,0,2*Math.PI,0,Math.PI*.5).rotateX(-.9)
+    .scale(.075*1.08,.105*1.08,.092*1.08).translate(neck.x,neck.y+.17,neck.z+.03);
+  const dark = [hair];
   for (const s of [-1,1]) {
     const shoulder = V(s*.19,.46,chest.z), elbow = V(s*.25,.20,chest.z+.08), hand = V(s*hands[0],hands[1],.27+lean+hands[2]);
     cloth.push(ball(...shoulder,.065,.07,.065), bone(shoulder,elbow,.056,.045), bone(elbow,elbow.clone().lerp(hand,.7),.044,.036));

@@ -2,6 +2,7 @@ import * as T from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { createHead } from './head.js';
 import { attachBody, lifelikeBody } from './lifelike_body.js';
+import { keepInside, keepHandInside } from './squash/RacketGrip.js';
 
 const up = new T.Vector3(0,1,0);
 const sphere = new T.SphereGeometry(1,20,14);
@@ -412,6 +413,7 @@ export function finishPose(actor) {
     hip.rotation.x += direction.z*.88;
     hip.rotation.z -= direction.x*.88;
   }
+  keepInside(actor);
   for (const leg of rig.legs) {
     // Dedicated stroke choreography owns both steps during contact/recovery.
     if (leg.anchor && phase !== 'swing' && phase !== 'recover') placeShoe(actor,leg);
@@ -441,6 +443,7 @@ export function finishPose(actor) {
       part.end.position.z += rig.counterSwing || 0;
       direction.subVectors(part.end.position,start).clampLength(0,.661);
       part.end.position.copy(start).add(direction);
+      keepHandInside(part.end);
     }
     solve(part,actor.model);
   }

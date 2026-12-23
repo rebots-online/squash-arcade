@@ -1,4 +1,4 @@
-import { syncRacketGrip, fitRacketToReach } from './squash/RacketGrip.js';
+import { syncRacketGrip, keepInside, fitRacketToReach } from './squash/RacketGrip.js';
 import { loadStadiumLogo, createRocheSquashStadiumBannerTexture } from './squash/StadiumBranding.js';
 import { createSquashRacquet } from './squash/SquashRacquet.js';
 import { CourtHUD } from './squash/CourtHUD.js';
@@ -3894,6 +3894,7 @@ export class ArgonTennisEngine {
     }
 
     syncRacketGrip(actor, dt);
+    keepInside(actor);
     fitRacketToReach(actor);
     finishPose(actor);
   }
