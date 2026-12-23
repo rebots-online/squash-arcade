@@ -1,6 +1,7 @@
 import * as T from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { createHead } from './head.js';
+import { attachBody, lifelikeBody } from './lifelike_body.js';
 
 const up = new T.Vector3(0,1,0);
 const sphere = new T.SphereGeometry(1,20,14);
@@ -235,6 +236,7 @@ export function attachAthlete(actor,side) {
   shade.rotation.x=-Math.PI/2;
   shade.scale.set(.37,.24,1);
   finishPose(actor);
+  if(lifelikeBody) attachBody(actor);
 }
 
 // Hold support shoes in court coordinates. The engine writes final yaw after
