@@ -1,4 +1,5 @@
 import { RELAY_ENABLED } from '../motion_controls.js';
+import { lifelikeBody, chooseBody, setBody } from '../lifelike_body.js';
 /** Reuses the live controls so moving the HUD never creates a second state owner. */
 export class CourtHUD {
   constructor(engine) {
@@ -30,6 +31,18 @@ export class CourtHUD {
       const node = document.querySelector(selector);
       if (node) controls.append(node);
     }
+    const body = document.createElement('label');
+    body.className = 'body-toggle';
+    body.innerHTML = '<input type="checkbox"> Lifelike players';
+    const lifelike = body.firstElementChild;
+    lifelike.checked = lifelikeBody;
+    lifelike.addEventListener('change', () => {
+      chooseBody(lifelike.checked);
+      for (const actor of [engine.player, engine.opponent, engine.playerPartner, engine.opponentPartner]) {
+        if (actor) setBody(actor, lifelike.checked);
+      }
+    });
+    controls.append(body);
     const upper = document.createElement('section');
     upper.id = 'court-upper-readout';
     upper.setAttribute('aria-label', 'Red player and shot information');

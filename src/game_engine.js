@@ -28,6 +28,7 @@ import { PlayerMovement } from './squash/PlayerMovement.js';
 import { StrokeMotion } from './squash/StrokeMotion.js';
 import { planVolleyContact } from './squash/VolleyPlanner.js';
 import { PointPresentation } from './squash/PointPresentation.js';
+import { lifelikeBody, loadBody } from './lifelike_body.js';
 import { evaluateServeSetup } from './squash/ServeSetup.js';
 import { fitCourtCamera } from './squash/CourtCamera.js';
 import { OpponentAI } from './squash/OpponentAI.js';
@@ -1658,9 +1659,11 @@ export class ArgonTennisEngine {
       return new THREE.Group();
     };
 
+    // The body is awaited too, so the first frame already shows the chosen one.
     const [stadiumScene, stadiumLogo] = await Promise.all([
       loadGLB('stadium_court.glb'),
-      loadStadiumLogo()
+      loadStadiumLogo(),
+      lifelikeBody && loadBody()
     ]);
 
     this._prepareSurroundingArena(stadiumScene, stadiumLogo);

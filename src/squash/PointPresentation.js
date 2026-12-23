@@ -3,7 +3,15 @@ import { BallPhysics } from './BallPhysics.js';
 import { COURT_SPECS } from './CourtGeometry.js';
 
 const cloneBall=b=>({...b,mesh:undefined,pos:b.pos.clone(),vel:b.vel.clone(),spin:b.spin.clone()});
-const nodesOf=actor=>{const nodes=[];actor.root?.traverse(n=>nodes.push(n));return nodes;};
+// The lifelike body can load or switch mid-replay, which would shift the index
+// pairing below. It poses itself from the recorded rig, so leave it out. It also
+// moves the jersey marks, which never animate, so playback must not restore them.
+const nodesOf=actor=>{
+  const nodes=[];
+  const visit=n=>{if(n.name==='LifelikeBody'||/^YouJersey/.test(n.name))return;nodes.push(n);n.children.forEach(visit);};
+  if(actor.root)visit(actor.root);
+  return nodes;
+};
 
 /** Records rendered poses; playback has no rules, input, AI or random execution. */
 export class PointPresentation {
