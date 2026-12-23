@@ -1,13 +1,13 @@
 ---
 doc_id: "ARGON-SQUASH-ARCH-001"
 title: "Argon Squash — Physical Chess, Wonder First: Modular Architecture & Digital Twin"
-version: "2.8.0"
-status: "TARGET — authentic squash equipment for portrait athletes; earlier queued work unchanged"
-change_id: "SQUASH-RACQUET-001"
-source_baseline: "001b889ac42b332d88692717336fc22563b48e76"
-operator_authority: "2026-12-21 — correct tennis-like racquets; preserve gameplay and portraits"
-acceptance_ref: "DOCS/TEST_RUBRIC.md#portrait-athlete-squash-racquet"
-updated_at: "2026-12-21"
+version: "2.9.0"
+status: "TARGET — lifelike court themes, body, footwork, facing and match camera; earlier queued work unchanged"
+change_id: "SQUASH-LIFELIKE-001"
+source_baseline: "4b5f639"
+operator_authority: "2026-12-22 — lifelike presentation, player-chosen court theme, footwork from the physics; camera choice of 2026-12-22"
+acceptance_ref: "DOCS/TEST_RUBRIC.md#lifelike-match"
+updated_at: "2026-12-22"
 target_execution_model: "GLM-5.3 / Non-Reasoning Deterministic Executor"
 kstore_namespace: "mba.robin.squasharcade"
 kstore_schema_version: "1.3"
@@ -376,7 +376,15 @@ Successful contact alone must not grant an exact nick. At committed human drop/k
 
 The normal Rally/Auto and serve cameras must show all four floor corners and the legal wall envelope at desktop, landscape and portrait aspect ratios, even during lateral tracking. Fit the court envelope to the actual perspective frustum with HUD margin rather than a fixed camera distance. Preserve the existing view direction, field of view and bounded lateral tracking, pulling back only as required. Cinematic replay is temporary and must restore the selected gameplay camera immediately on exit. Keep orbit cameras inside side walls to avoid opaque wall occlusion. The source camera constants in 96c84d4, the recovered local snapshot and 7b1df9b match; do not claim a particular synced commit caused the observed viewport change.
 
-`rulesAndView.matchCamera` defaults to `'court'`, which keeps this rule. `'close'` is an optional nearer view that keeps both players, the ball and the front wall to 2.2 m in frame, but not all four corners.
+**Match camera by device (SQUASH-LIFELIKE-001; operator choice of 22 December 2026, which supersedes the all-corners rule for desktop rallies only).** `rulesAndView.matchCamera` defaults to `'auto'`. `'close'` and `'court'` force one view.
+
+| Setting | Screen | Rally camera |
+|---|---|---|
+| `'auto'` | Fine primary pointer and aspect ratio of at least 1.2 | Close: both players, the ball and the front wall to 2.2 m stay in frame; unused corners may leave it |
+| `'auto'` | Coarse primary pointer (phone, tablet), either orientation, or aspect ratio below 1.2 | Whole court: all four corners |
+| `'close'` / `'court'` | Any | As named |
+
+`usesCloseCamera(setting, aspect, coarsePointer)` in `src/squash/CourtCamera.js` is the only place this is decided. The engine calls it every frame with the live aspect ratio, so resizing or rotating changes the view without a reload. The serve camera and every other camera keep the whole-court rule.
 
 ### 4.8 Stroke orientation and mirrored backhands (TASK-46)
 
@@ -505,8 +513,14 @@ Live https://squash.robin.mba/deployment.json reports v1.23.07592, commit 36b65e
 
 The stadium generator currently draws two unauthorized pharmaceutical-style hexagons in `drawRocheHexSampleLogo`. Use Robin's supplied original 64×64 alpha WebP, `src/assets/rochefavico.webp` (from the user's attachment), not a recreated or redrawn mark. Import it via Vite in a new `src/squash/StadiumBranding.js` module; inline the small asset where Vite config allows. Load/decode once before canvas creation in `loadAssetsAndStart`, then create the two CanvasTexture variants with existing flipY, material/transparency and UV placements. Retain central ROCHE SQUASH wordmark and position; draw original logo at both existing flank centres, aspect-preserving with alpha and no pharmaceutical hexagon/outline. Use same image for both sides. Preserve arena layout and surrounding geometry. New helper owns image decode and logo/banner render; remove obsolete pharmaceutical drawing code from runtime, preserve repository history. If the logo fails to decode, report the real failure in console and retain the existing plain ROCHE SQUASH wordmark without a fabricated logo; do not stop the game. Verify logo texels and both stands in actual court and confirm offline build inventory. Source fixes follow prior racquet change; do not erase the pending v1.24.63832 release or its bundle.
 
-## Lifelike court themes and footwork
+## Lifelike court themes, footwork and facing (SQUASH-LIFELIKE-001)
 
 `src/squash/CourtLook.js` dresses the shared court. Each entry in `LOOKS` is data: background, exposure, light panels, lights and court materials. `psa_glass` is Broadcast Night (glass show court, seated crowd, lighting rig) and `studio_dark` is Studio Dark (one spotlight, no crowd). `hardwood_club` and `neon_studio` keep the original scene. A theme never changes the court markings, camera or physics. The original star and impact bursts are off in the lifelike themes. Touch devices, or `?quality=low`, get no floor mirror, smaller shadows and fewer spectators.
 
 The continuous body in `src/lifelike_body.js` is on by default; `?body=classic` shows the jointed one. Steps come from physical travel: a shoe stays planted until the body passes it, then steps. Both shoes are down at contact with the lead shoe in front, and the back toe may drag into a wide lunge. `fitRacketToReach` turns the racket about its string centre so the hand stays within reach, without moving the contact point or the face.
+
+**Facing.** Squash players face the front wall, not each other. While travelling, `footwork()` in `src/athletes.js` turns the body toward the direction of travel but never more than `MAX_TURN` = 80 degrees from the front wall (root yaw PI). A player moving back therefore side-steps or backs up with the chest toward the front wall. The turning side is chosen when a run starts, from `gait.side`, and held until the next run or cut, so the body does not flip when travel is nearly straight back. Court positions, step count, step timing, the wall-side stance (90 degrees) and the stroke's own rotation do not change. The feet already step along the travel direction in court coordinates.
+
+**Studio Dark visibility.** Players' heads and the front wall must stay distinct from the surroundings. The side walls are a lighter charcoal than the background, and the two rear rim lights reach the front corners. These are values in `LOOKS.studio_dark` only.
+
+**Observed and not changed.** The two players can pass within about 0.5 m of each other near the T and overlap on screen. That comes from the movement simulation, which this change does not touch.
