@@ -21,6 +21,15 @@ Four states: `[ ]` unstarted -> `[/]` undertaking -> `[X]` implemented with veri
 Current operator override: no automated tests for follow-up work. TASK-40–45 test commands below are historical completed-release instructions, not current gates. TASK-46–48 are independent on release 178584f; each includes its own implementation and focused browser observation. No task requires another follow-up task.
 
 
+## TASK-69 — Lifelike body by default, switch, replay fix, native path
+
+- **Status**: [ ]
+- **Dependencies**: architecture 1f1675f. TASK-64 to 68 are reserved by pull request 3.
+- **Requirements**: SQUASH-BODY-DEFAULT-001; review comments on pull request 2.
+- **Files**: src/lifelike_body.js; src/athletes.js (the attach call and import only); src/game_engine.js (`loadAssetsAndStart` only); src/squash/PointPresentation.js (`nodesOf` only); src/squash/CourtHUD.js (the checkbox); public/court-hud.css (only if the checkbox needs it). Read-only: everything else. The court is out of scope.
+- **Do**: Implement the architecture section. Keep the classic athlete code. `setBody` restores exactly the visibility and jersey-mark positions the classic athlete had. Loading failure logs one console error.
+- **Accept**: In the running game: no parameter shows the lifelike body on the first rendered frame; `?body=classic` shows the classic one; the checkbox switches both ways mid-match and survives a reload; the parameter overrides the saved setting without changing it. With the model held back until a point replay is running, racket and swing arc follow the recording exactly as in an undelayed run, and the body group's own transform stays identity. With the model blocked, the game starts with the classic athlete. The production build contains the model and loads it from a subfolder. Lint clean. No unit test added.
+
 ## TASK-63 — Red owns shot chips; stadium uses Robin's supplied Roche logo
 
 - **Status**: [X] (source, lint, browser shot ownership and local web build verified; public deployment and exact reported rally reproduction pending). Evidence: DOCS/VERIFICATION/shot-ownership-branding-20261221.md.
