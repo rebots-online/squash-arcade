@@ -1,6 +1,6 @@
 // Observes the running game for DOCS/TEST_RUBRIC.md "Lifelike match" (L1-L5).
 // Start the game first: npx vite --port 47813 --host 127.0.0.1
-// Usage: node scripts/observe-lifelike.mjs [stats] [views] [strokes]
+// Usage: node scripts/observe-lifelike.mjs [stats] [views] [strokes] [rallies]
 // Needs Playwright. Pictures and measurements go to DOCS/VERIFICATION/lifelike-match/.
 import { createRequire } from 'node:module';
 import { execFileSync } from 'node:child_process';
@@ -29,7 +29,7 @@ async function open(options, query = '') {
     const frame = requestAnimationFrame.bind(window);
     window.requestAnimationFrame = f => frame(t => window.__hold || f(t));
     performance.now = () => now; Date.now = () => 1.7e12 + now;
-    window.__start = () => { seed = 99; };
+    window.__start = (n = 99) => { seed = n; };
     window.__step = () => { now += 1000 / 60; engine.update(1 / 60); };
     Object.defineProperty(window, '__argonSquash', { configurable: true, get: () => engine, set: v => { engine = v; window.__hold = true; } });
   });
@@ -119,6 +119,66 @@ if (want('stats')) {
     ].join('\n');
   }));
   await page.context().close();
+}
+
+// How rallies play over many seeded matches. Not part of the default run:
+// it compares movement physics before and after a change.
+if (asked.includes('rallies')) {
+  const total = { points: [], after: { .1: [], .3: [], .6: [], 1: [] }, home: [], early: [], out: [] };
+  for (const seed of [99, 1234, 5150, 777, 31337, 2026]) {
+    const page = await open({ viewport: { width: 320, height: 240 } });
+    const got = await page.evaluate(seed => {
+      const e = window.__argonSquash, points = [], hits = [], award = e._awardPoint;
+      window.__start(seed);
+      e._awardPoint = function (winner, reason, ...rest) {
+        points.push({ winner, reason: String(reason), shots: e.ball.rallyStrokeCount });
+        return award.call(this, winner, reason, ...rest);
+      };
+      const T = { x: 0, z: .92 };
+      const far = a => Math.hypot(a.pos.x - T.x, a.pos.z - T.z);
+      const live = {}, was = {};
+      for (let i = 0, idle = 0; i < 36000 && idle < 2400; i++) {
+        window.__step();
+        idle = e.phase === 'RALLY' ? 0 : idle + 1;
+        for (const who of ['player', 'opponent']) {
+          const a = e[who], hit = a.strokeMotion.contactEmitted && a.strokeMotion.phase === 'swing';
+          if (e.phase !== 'RALLY') { delete live[who]; was[who] = false; continue; }
+          if (hit && !was[who] && e.ball.lastHitter === who) {
+            const other = e[who === 'player' ? 'opponent' : 'player'];
+            hits.push(live[who] = { start: far(a), age: 0, at: {}, otherFar: far(other), out: (a.vel.x * (a.pos.x - T.x) + a.vel.z * (a.pos.z - T.z)) / Math.max(.01, far(a)) });
+          }
+          was[who] = hit;
+          const h = live[who];
+          if (!h) continue;
+          h.age++;
+          for (const t of [.1, .3, .6, 1]) if (h.age === Math.round(t * 60)) h.at[t] = far(a) - h.start;
+          if (h.home === undefined && far(a) < .9) h.home = h.age / 60;
+        }
+      }
+      return { points, hits, score: `${e.score.playerPoints}-${e.score.opponentPoints}`, phase: e.phase };
+    }, seed);
+    console.log(`seed ${seed}: ${got.points.length} points, ${got.hits.length} hits, last score ${got.score}, ended in ${got.phase}`);
+    total.points.push(...got.points);
+    for (const h of got.hits) {
+      for (const t in total.after) if (h.at[t] !== undefined) total.after[t].push(h.at[t]);
+      if (h.start > 1.2 && h.home !== undefined) total.home.push(h.home);
+      total.early.push(h.otherFar);
+      total.out.push(h.out);
+    }
+    await page.context().close();
+  }
+  const mid = (v, q = .5) => [...v].sort((a, b) => a - b)[Math.floor(q * (v.length - 1))];
+  const shots = total.points.map(p => p.shots), n = shots.length, reasons = {};
+  for (const p of total.points) reasons[p.reason] = (reasons[p.reason] ?? 0) + 1;
+  console.log([
+    `${n} points. Shots per rally: mean ${(shots.reduce((a, b) => a + b, 0) / n).toFixed(1)}, median ${mid(shots)}, 90th percentile ${mid(shots, .9)}, longest ${Math.max(...shots)}`,
+    `points won by the red player ${(100 * total.points.filter(p => p.winner === 'player').length / n).toFixed(0)}%`,
+    ...Object.entries(total.after).map(([t, v]) => `${t} s after a hit, distance to the T compared with contact: median ${mid(v).toFixed(2)} m, closer in ${(100 * v.filter(x => x < 0).length / v.length).toFixed(0)}%`),
+    `speed away from the T at contact: 10th / 50th / 90th percentile ${[.1, .5, .9].map(q => mid(total.out, q).toFixed(1)).join(' / ')} m/s`,
+    `time to get within 0.9 m of the T after a wide hit: median ${mid(total.home).toFixed(2)} s`,
+    `distance of the other player from the T at each hit: median ${mid(total.early).toFixed(2)} m`,
+    `how points ended: ${Object.entries(reasons).sort((a, b) => b[1] - a[1]).map(([r, c]) => `${r} ${c}`).join(', ')}`
+  ].join('\n'));
 }
 
 const save = (name, url) => writeFileSync(OUT + name, Buffer.from(url.split(',')[1], 'base64'));

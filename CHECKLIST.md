@@ -35,6 +35,15 @@ Template v1.0, Admin-Manual 509da69f. Project: Squash Arcade. Owner: Robin. Adde
 - [ ] **UI-03 · Visual regression (SC10)** — Accept when the rubric identifies the approved baseline, comparison states, device or viewport matrix, evidence location and disposition of visual differences for each affected surface.
 <!-- END SC8 v1.0 -->
 
+## TASK-68 — Smooth recovery to the T from the moment of contact
+
+- **Status**: [ ]
+- **Dependencies**: architecture 78057e1; TASK-67 in place.
+- **Requirements**: SQUASH-LIFELIKE-001, "Smooth recovery to the T". Movement physics change directed by the operator.
+- **Files**: src/squash/PlayerMovement.js (`stepActorLocomotion` target and acceleration only); src/squash/TuningConfig.js (`movementAndAI.recoveryPushOff: 1.6` with a comment; add it to the tuning panel only if its neighbours are listed there the same way). Read-only: everything else.
+- **Do**: Exactly the first two bullets of the architecture paragraph. `strokeMotion.contactEmitted` with phase `swing` marks contact to end of follow-through.
+- **Accept**: `node scripts/observe-lifelike.mjs rallies`: at 0.3 s after a hit the median extra distance to the T is at most 0.20 m; median time back within 0.9 m is at most 0.80 s; points won by the red player 45 to 60%; mean shots per rally at least 5.2. `stats`: swing, facing and wall lines no worse than at TASK-67. Shoes do not slide in `strokes`. Lint clean. No unit test added.
+
 ## TASK-67 — Keep the drawn player inside the side walls; clean crowd hair
 
 - **Status**: [X] implemented in 492436f; evidence DOCS/VERIFICATION/lifelike-match-20261222.md; independent validation pending
