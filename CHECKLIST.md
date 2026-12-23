@@ -21,6 +21,24 @@ Four states: `[ ]` unstarted -> `[/]` undertaking -> `[X]` implemented with veri
 Current operator override: no automated tests for follow-up work. TASK-40–45 test commands below are historical completed-release instructions, not current gates. TASK-46–48 are independent on release 178584f; each includes its own implementation and focused browser observation. No task requires another follow-up task.
 
 
+## TASK-71 — Players circle around each other; ready position further back
+
+- **Status**: [ ]
+- **Dependencies**: architecture e9da627. Independent of TASK-70.
+- **Requirements**: SQUASH-FOOTWORK-001, "Circling" and "Ready position". Movement physics change directed by the operator.
+- **Files**: src/squash/PlayerMovement.js; src/squash/TuningConfig.js and src/squash/TuningPanel.js (values and sliders). Read-only: everything else.
+- **Do**: As the two architecture paragraphs say.
+- **Accept**: Six seeded matches (`gap` and `rallies` of `scripts/observe-lifelike.mjs`): centres closer than 0.35 m in at most 5 passes (124 before), never under 0.25 m; shots per rally at least 5.0; points won by the red player 45 to 60%; "Stroke" calls no more than 25 and points lost to a double bounce no more than 45 in about 250 points; back near the ready position after a wide hit in at most 0.85 s. No stalls, jitter or wall-hugging. Lint clean. No unit test added.
+
+## TASK-70 — One coached step sequence for approach, stroke and recovery
+
+- **Status**: [ ]
+- **Dependencies**: architecture e9da627.
+- **Requirements**: SQUASH-FOOTWORK-001, "One step sequence".
+- **Files**: src/athletes.js (`footwork` and what it needs); src/squash/StrokeMotion.js (`strideThrough`, the hand-over of the feet, and a stroke-start time if needed). Read-only: PlayerMovement, BallPhysics, ShotController, RacketGrip, lifelike_body.
+- **Do**: As the architecture table and the paragraph under it say. The stroke layer keeps the lead step into contact and the planted shoes; it no longer adds steps of its own after contact.
+- **Accept**: `node scripts/observe-lifelike.mjs steps`: same foot twice running in at most 3% of steps; approaches of 2.6 m or more take at most 3 steps at the median and 4 at the 90th percentile; recoveries of 1.6 m or more likewise, closing step included; opposite foot is the last to step before contact in at least 90% of ground strokes; steps under 0.3 m at most 10%, closing steps aside. `stats` keeps the position trace of the commit it starts from, and its swing, wall and stretch lines are no worse. No sliding or hovering shoes in `strokes`. Existing Node tests pass. Lint clean. No unit test added.
+
 ## TASK-69 — Lifelike body by default, switch, replay fix, native path
 
 - **Status**: [X] (observed in the running game 2026-12-23: first frame, both switches mid-match, reload, parameter over saved setting, model blocked, and a body switched on during a replay with every recorded transform equal to an undelayed run; lint clean. Native packages are built from the combined branch.)
