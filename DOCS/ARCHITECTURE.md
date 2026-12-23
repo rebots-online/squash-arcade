@@ -531,7 +531,15 @@ The continuous body in `src/lifelike_body.js` is on by default; `?body=classic` 
 | End of follow-through | `THROUGH_YAW` = 25 past the front wall, across the body | `StrokeMotion.update` |
 | Recovery | Continues the same way round toward the T; never turns back to the hitting side while the player drifts outward from the stroke | `footwork()` |
 
-The rear shoe comes through as the first recovery step. These are pose changes. Ball flight, contact time, contact point, court positions and movement speed stay as they are. Observed limit: after contact the movement simulation lets the player drift outward for about 0.3 s before returning. Changing that is a physics change and needs the operator's decision.
+The rear shoe comes through as the first recovery step. These are pose changes. Ball flight, contact time, contact point, court positions and movement speed stay as they are. Position after contact is covered next.
+
+**Smooth recovery to the T (operator direction, 22 December 2026: "recovering after a swing off the opposite foot should be a smooth motion back to the T").** This is a movement physics change. Players usually meet the ball while still running, at about 4.3 m/s away from the T. Until now the stroke's step target held them through the follow-through, and ordinary acceleration needed about 0.3 s to stop them.
+
+- In `PlayerMovement.stepActorLocomotion`, the stroke's step target applies only until contact. From contact the player heads for `targetPos`, normally the T.
+- From contact to the end of the follow-through, the planted front foot pushes off: acceleration is `movementAndAI.recoveryPushOff` (1.6) times `playerAccelerationMps2`. Velocity still changes continuously, so there is no jump.
+- The same rule serves both players. Top speed, ball flight, contact timing and shot choice are unchanged.
+
+Push-offs of 1, 1.6 and 2.2 were compared over about 250 points each. 1 left the drift almost as it was. 2.2 reversed the body within about 0.1 s, too abrupt for a real player. 1.6 cut the drift at 0.3 s from 0.44 m to 0.17 m, with points shared 53 to 47.
 
 **Inside the court.** The swing's lean and lunge could carry the head and hands through a side wall: hidden in Studio Dark, visible through the glass in Broadcast Night. No part of the drawn player may pass a side wall. `keepInside(actor)` in `src/squash/RacketGrip.js`, called by `_updateAthlete` after the racket grip is placed and before `fitRacketToReach`, tips the trunk away from the near wall at the hips until a 0.12 m head clears it. `finishPose` applies the same limit after its own lean. `fitRacketToReach` keeps the hands 0.05 m inside: near contact by turning the racket about the centre of its strings, so the contact point stays put, and otherwise by carrying the racket closer. The free hand is clamped the same way. Root position, foot plants, contact time and the ball are not touched.
 
