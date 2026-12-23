@@ -562,3 +562,27 @@ The skinned body in `src/lifelike_body.js` is the standard look. The original at
 **Loading.** The model address is `./assets/models/athlete.glb`, relative like the other models, so it resolves in the web app, a subfolder, and the Tauri desktop and Android builds. When lifelike is chosen, startup waits for the model alongside the stadium, so the first frame shows the right body. If it can't load, the classic athlete stays and the game starts.
 
 **Replays.** `PointPresentation` pairs recorded transforms with nodes by index, so the node list must not change in the middle of a replay. The `LifelikeBody` group and everything in it are left out of recording and playback, and so are the jersey marks, which sit further out on the lifelike shirt; the body poses itself from the rig, which is recorded. A body that arrives or is switched during a replay therefore changes nothing else.
+
+## Coached footwork and circling (SQUASH-FOOTWORK-001, operator direction 23 December 2026)
+
+"This should follow the 'official' footwork that the coaching (e.g. squash canada) manuals teach, like the circulating coordinated motions." "Set in the traditional footwork, which leads to usually hitting off the opposite leg and few steps in certain order rather than many little steps and random foot order."
+
+Sources: Squash Canada, [Grip, Ready Position and Swing](https://squash.ca/wp-content/uploads/2020/10/Grip-Ready-Position-and-Swing.pdf) and [Gameplay](https://squash.ca/wp-content/uploads/2020/10/Gameplay.pdf). They teach: a ready position about one and a half racquet lengths behind the short line; a split step as the opponent starts the stroke; moving as soon as the ball's direction is known, in as few steps as possible, smooth and balanced; when going back, pivot first and then step; recovering to the T unless the ball is there; clearing the opponent. They don't describe circling step by step, so that part below is this project's reading of the operator's words.
+
+Measured before the change (three seeded matches): recovery took 4 steps at the median and 6 at the 90th percentile, with the same foot stepping twice running in about 20% of steps, because the stroke and the running gait each planned their own steps.
+
+**One step sequence.** `footwork()` in `src/athletes.js` owns every step except the lead shoe's step into contact, which stays with `StrokeMotion`. The order for one exchange is fixed:
+
+| Phase | Feet |
+|---|---|
+| Split step | As the other player's stroke begins, both feet leave the floor together, about 0.03 m, and land together shoulder-width at about contact. Knees bend on landing. Only for a player who is standing or nearly standing. Pose only: it never delays movement; the first running step ends it. |
+| Approach | Steps alternate. Their number is the fewest whose body travel is at most 1.55 m each. The last one is the opposite foot (`leadFoot` for the side being played), so the first foot follows from the count. The split step makes either foot free to start. Going back, the body pivots before the first step leaves the floor. |
+| Contact | Both shoes down, opposite shoe in front. As before. |
+| Push-off | Both shoes stay planted until the body travels back toward its target. The shoe left behind in the direction of travel steps first. |
+| Recovery | Steps alternate from there, fewest that keep each at most 1.55 m, then at most one closing step into the ready stance. |
+
+While a run lasts, a moved target lengthens or shortens the steps still to come. It changes their number only by two, so the finishing foot stays right, and never restarts the order. Only a reversal of direction starts a new run, and its first step is the foot that did not step last. The same foot never steps twice in a row except after a split step. Shoes don't slide on the floor beyond the existing toe drag, and don't hover. Court positions, contact time and ball flight are not touched by this part.
+
+**Circling.** Movement physics, in `PlayerMovement.stepActorLocomotion`. When a player's straight path to the target passes within 0.80 m of the other player and closes on them, the desired direction bends around that player, on the side the path already favours. Both players then turn the same way round, as in coaching: the striker leaves on one side while the receiver comes in on the other. The player who has just hit gives way more (the receiver has right of way to the ball). The bend starts early enough to be a smooth curve within the normal acceleration limit. The old repulsion stays only as a backstop, strong enough that body centres don't come within 0.45 m. No jumps in position or velocity.
+
+**Ready position.** The recovery target moves back to about 1.0 m behind the short line (`movementAndAI.tTargetZ`), if rallies stay balanced; otherwise the largest step back that keeps them so. The painted T and `COURT_SPECS.T_POS` don't move.
