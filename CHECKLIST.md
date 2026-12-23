@@ -275,3 +275,10 @@ Package validation is separate from build automation. See [portrait verification
 ## Approach, recovery and racquet sound
 - [x] Check movement from the T to either rear corner and either side wall. In a 65-second Chromium demo simulation, 0 of 273 fast rear approach frames faced against travel. Full rear approaches showed alternating strides into a side-on plant. Redirects vary in step count and extreme reaches can still slide.
 - [x] Replace pitched hit effects with speed- and stroke-dependent rubber and string synthesis. Verify output, decay and mute routing. No personal recordings included.
+
+## Lifelike match
+- [x] Court theme is the player's choice: Broadcast Night and Studio Dark added beside the two original themes.
+- [x] Lifelike body on by default, feet and racket reach driven by the existing physics. A 90-second seeded trace matches the previous ball and player positions exactly.
+- [ ] Measure frame rate on Android and on a real GPU.
+- [ ] Check left-handed play with the lifelike body.
+- [ ] Decide whether the closer match camera replaces the whole-court view.

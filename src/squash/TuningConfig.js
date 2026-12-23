@@ -116,7 +116,8 @@ export const DEFAULT_TUNING_PARAMS = {
 
   // --- 4. Court & Rules Configuration ---
   rulesAndView: {
-    courtTheme: 'psa_glass',        // 'psa_glass' | 'hardwood_club' | 'neon_studio'
+    matchCamera: 'court',           // 'close' follows the players | 'court' keeps the whole court in frame
+    courtTheme: 'psa_glass',        // 'psa_glass' (Broadcast night) | 'studio_dark' | 'hardwood_club' | 'neon_studio'
     scoringMode: 'PAR_11',          // 'PAR_11' | 'ARCADE_5' | 'HIHO_9'
     tinHeightMeters: 0.48,          // 0.48m club / 0.43m PSA pro
     interferenceRule: 'LET_STROKE', // 'LET_STROKE' | 'ARCADE_NO_FAULT'

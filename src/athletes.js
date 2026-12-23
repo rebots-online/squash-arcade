@@ -350,6 +350,8 @@ function footwork(actor, dt, run, load, ball) {
       leg.heading = yaw;
     }
     leg.end.rotation.x = 0;
+    // Set down a shoe that a finished stroke left in the air.
+    if (!swinging && leg.sign !== gait.swing) leg.anchor.y *= Math.exp(-dt*18);
     if (travelling && leg.sign === gait.swing) {
       const u = gait.fraction;
       const reach = final && receiving ? .39 : final ? 0 : .29;
@@ -362,7 +364,7 @@ function footwork(actor, dt, run, load, ball) {
       leg.target.z = clamp(leg.target.z,-4.70,4.70);
       const lift = Math.sin(Math.PI*u);
       leg.anchor.lerpVectors(leg.takeoff,leg.target,u*u*(3-2*u));
-      leg.anchor.y = (.078+.095*run)*lift*lift;
+      leg.anchor.y = (.078+.095*run)*lift;
       leg.heading = toward(leg.heading,yaw,u);
       leg.end.rotation.x = run*.31*Math.sin(2*Math.PI*u);
     }
@@ -403,8 +405,15 @@ export function finishPose(actor) {
     const z = hip.position.z;
     const distance = Math.hypot(foot.x-x, foot.z-z);
     // Stop a stranded foot stretching the trailing knee during hard cuts.
-    const limit = Math.sqrt(Math.max(.08,.88**2 - (hip.position.y-foot.y)**2));
+    const limit = Math.sqrt(Math.max(.08,.86**2 - (hip.position.y-foot.y)**2));
     if (distance > limit) {
+      // Between steps an overstretched shoe leaves the floor, heel up. Into
+      // contact the back toe stays down and drags, as in a real lunge.
+      const trail = distance-limit;
+      const stroke = actor.strokeMotion;
+      const lunging = stroke?.phase === 'swing' && stroke.progress < .4;
+      foot.y += Math.min(lunging ? .02 : .24,trail*.7);
+      leg.end.rotation.x += Math.min(.9,trail*1.8);
       foot.x = x + (foot.x-x)*limit/distance;
       foot.z = z + (foot.z-z)*limit/distance;
     }

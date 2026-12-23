@@ -1,12 +1,12 @@
-// TRIAL: one continuous skinned human driven by the existing athlete rig.
+// One continuous skinned human driven by the existing athlete rig.
 // Reads the finished hip, grip and shoe targets. It never writes to
-// gameplay state, the racket or the original pivots. Enable with ?body=lifelike.
+// gameplay state, the racket or the original pivots. ?body=classic shows the original.
 import * as T from 'three';
-import { GLTFLoader } from '../assets/vendor/GLTFLoader.js';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 
 const V = (x=0,y=0,z=0) => new T.Vector3(x,y,z);
 export const lifelikeBody = typeof location !== 'undefined'
-  && new URLSearchParams(location.search).get('body') === 'lifelike';
+  && new URLSearchParams(location.search).get('body') !== 'classic';
 
 let source;
 const load = () => source ??= new GLTFLoader().loadAsync('/assets/models/athlete.glb');
