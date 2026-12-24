@@ -10,6 +10,8 @@
 name: Microsoft Store packages
 
 on:
+  push: # TEMPORARY: branch run
+    branches: [claude/project-thread-klbidn]
   workflow_dispatch:
     inputs:
       build_run:
@@ -42,7 +44,7 @@ jobs:
           IDENTITY: ${{ vars.STORE_IDENTITY }}
           PUBLISHER: ${{ vars.STORE_PUBLISHER }}
           DISPLAY: ${{ vars.STORE_DISPLAY_NAME }}
-          REHEARSAL: ${{ inputs.rehearsal }}
+          REHEARSAL: ${{ (inputs.rehearsal || github.event_name == 'push') }}
         run: |
           if [[ -n $IDENTITY && -n $PUBLISHER && -n $DISPLAY ]] || [[ $REHEARSAL == true ]]; then
             echo go=true >> "$GITHUB_OUTPUT"
@@ -89,9 +91,9 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 90
     env:
-      STORE_IDENTITY: ${{ inputs.rehearsal && 'Rehearsal.SquashArcade' || vars.STORE_IDENTITY }}
-      STORE_PUBLISHER: ${{ inputs.rehearsal && 'CN=Rehearsal Not For Release' || vars.STORE_PUBLISHER }}
-      STORE_DISPLAY_NAME: ${{ inputs.rehearsal && 'Rehearsal' || vars.STORE_DISPLAY_NAME }}
+      STORE_IDENTITY: ${{ (inputs.rehearsal || github.event_name == 'push') && 'Rehearsal.SquashArcade' || vars.STORE_IDENTITY }}
+      STORE_PUBLISHER: ${{ (inputs.rehearsal || github.event_name == 'push') && 'CN=Rehearsal Not For Release' || vars.STORE_PUBLISHER }}
+      STORE_DISPLAY_NAME: ${{ (inputs.rehearsal || github.event_name == 'push') && 'Rehearsal' || vars.STORE_DISPLAY_NAME }}
       # A short path outside the checkout, restored between runs.
       CARGO_TARGET_DIR: D:\target
     steps:
@@ -151,7 +153,7 @@ jobs:
           CERTIFICATE: ${{ secrets.WINDOWS_CERTIFICATE_BASE64 }}
           CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
           VERSION: ${{ steps.stamp.outputs.version }}
-          REHEARSAL: ${{ inputs.rehearsal }}
+          REHEARSAL: ${{ (inputs.rehearsal || github.event_name == 'push') }}
         shell: pwsh
         run: |
           if (-not $env:CERTIFICATE -or $env:REHEARSAL -eq 'true') {
@@ -175,7 +177,7 @@ jobs:
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: ${{ inputs.rehearsal && 'REHEARSAL-' || '' }}squash-arcade-v${{ steps.stamp.outputs.version }}-store
+          name: ${{ (inputs.rehearsal || github.event_name == 'push') && 'REHEARSAL-' || '' }}squash-arcade-v${{ steps.stamp.outputs.version }}-store
           path: |
             dist/v*/*-windows.msi
             dist/v*/*-windows.msix

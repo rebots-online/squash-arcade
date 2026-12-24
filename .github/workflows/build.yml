@@ -21,7 +21,7 @@ on:
         default: self-hosted
         options: [self-hosted, github-hosted]
   push:
-    branches: [master]
+    branches: [master, claude/project-thread-klbidn] # TEMPORARY: branch run
     paths-ignore: ['**.md', 'DOCS/**', 'dist/**']
 
 permissions:
@@ -45,7 +45,7 @@ defaults:
 
 jobs:
   build:
-    runs-on: ${{ inputs.runner == 'github-hosted' && 'ubuntu-24.04' || fromJSON('["self-hosted","linux","x64"]') }}
+    runs-on: ${{ (inputs.runner == 'github-hosted' || github.ref_name != 'master') && 'ubuntu-24.04' || fromJSON('["self-hosted","linux","x64"]') }}
     timeout-minutes: 180
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
