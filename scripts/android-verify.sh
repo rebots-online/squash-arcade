@@ -6,10 +6,16 @@ v=v$(cat version.txt)
 prefix="dist/$v/squash-arcade-$v-android"
 tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
 readelf=$(find "$NDK_HOME/toolchains/llvm/prebuilt" -name llvm-readelf -print -quit)
-"$tools/zipalign" -c -P 16 4 "$prefix.apk"
-"$tools/apksigner" verify "$prefix.apk"
-"$JAVA_HOME/bin/jarsigner" -J-Duser.language=en -verify "$prefix.aab" | grep 'jar verified.'
-"$tools/aapt" dump badging "$prefix.apk" | awk -v expected="${1:-}" '
+package=$prefix
+if [[ ${ANDROID_UNSIGNED:-0} == 1 ]]; then package=$prefix-unsigned; fi
+"$tools/zipalign" -c -P 16 4 "$package.apk"
+if [[ $package == "$prefix" ]]; then
+  "$tools/apksigner" verify "$package.apk"
+  "$JAVA_HOME/bin/jarsigner" -J-Duser.language=en -verify "$package.aab" | grep 'jar verified.'
+else
+  echo 'Unsigned Android packages: signature checks skipped.'
+fi
+"$tools/aapt" dump badging "$package.apk" | awk -v expected="${1:-}" '
   /^package:/ {
     print
     app = /mba[.]robin[.]squashportrait/
@@ -32,7 +38,7 @@ check_lib() {
   echo "$id"
 }
 symbols=$(check_lib "$prefix-native-debug-symbols.zip" "$lib" 1)
-apk=$(check_lib "$prefix.apk" "lib/$lib" 0)
-aab=$(check_lib "$prefix.aab" "base/lib/$lib" 0)
+apk=$(check_lib "$package.apk" "lib/$lib" 0)
+aab=$(check_lib "$package.aab" "base/lib/$lib" 0)
 [[ $symbols == "$apk" && $apk == "$aab" ]]
 echo "ARM64 16 KiB load alignment and matching build ID verified: $apk"

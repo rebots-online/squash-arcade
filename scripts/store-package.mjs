@@ -9,6 +9,7 @@ if (!STORE_IDENTITY || !STORE_PUBLISHER || !STORE_DISPLAY_NAME) {
 }
 const escape = value => value.replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<','&lt;');
 const [major, minor, build] = fs.readFileSync('version.txt','utf8').trim().split('.').map(Number);
+// Windows limits each part to 65535 and the Store reserves the fourth.
 const folder = fs.mkdtempSync('src-tauri/target/store-');
 fs.copyFileSync(binary, path.join(folder, 'squash-arcade.exe'));
 for (const icon of ['StoreLogo', 'Square44x44Logo', 'Square150x150Logo']) {
@@ -19,7 +20,7 @@ fs.writeFileSync(path.join(folder, 'AppxManifest.xml'), `<?xml version="1.0" enc
  xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
  xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
  IgnorableNamespaces="uap rescap">
- <Identity Name="${escape(STORE_IDENTITY)}" Publisher="${escape(STORE_PUBLISHER)}" ProcessorArchitecture="x64" Version="${major}.${minor}.${build}.0"/>
+ <Identity Name="${escape(STORE_IDENTITY)}" Publisher="${escape(STORE_PUBLISHER)}" ProcessorArchitecture="x64" Version="${major}.${minor}.${Math.floor(build / 10)}.0"/>
  <Properties>
   <DisplayName>Squash Arcade</DisplayName>
   <PublisherDisplayName>${escape(STORE_DISPLAY_NAME)}</PublisherDisplayName>
