@@ -222,8 +222,51 @@ export class PlayerMovement {
   }
 
   /**
+   * Circling: when the straight path from `actor` to `target` passes through the
+   * other player's space, returns the heading (radians in XZ) along the tangent
+   * around them; otherwise null. Each takes the side its own path already favours,
+   * so two players meeting turn the same way round without sharing any state.
+   */
+  static _headingAround(actor, other, target, clearance, minGap) {
+    const ox = other.pos.x - actor.pos.x;
+    const oz = other.pos.z - actor.pos.z;
+    const gap = Math.hypot(ox, oz);
+    const dx = target.x - actor.pos.x;
+    const dz = target.z - actor.pos.z;
+    const dist = Math.hypot(dx, dz);
+    const along = (ox * dx + oz * dz) / dist;
+    // A target beside the other player must stay reachable, so never ask for
+    // more room around them than the target itself has.
+    const targetRoom = Math.hypot(target.x - other.pos.x, target.z - other.pos.z);
+    const radius = Math.max(minGap, Math.min(clearance, targetRoom));
+    const nearest = THREE.MathUtils.clamp(along, 0, dist) / dist;
+    const miss = Math.hypot(ox - dx * nearest, oz - dz * nearest);
+    // Once a side is chosen it holds until the other player is behind or well clear.
+    if (along <= 0 || miss >= radius + (actor._passSide ? 0.3 : 0)) {
+      actor._passSide = 0;
+      return null;
+    }
+    if (!actor._passSide) {
+      // +1: they are on the positive-angle side of the path, so pass on the other.
+      // Dead centre counts as +1 for both players.
+      let side = dx * oz - dz * ox < 0 ? -1 : 1;
+      // Unless that way round runs into a wall.
+      const passX = other.pos.x + side * (dz / dist) * radius;
+      const passZ = other.pos.z - side * (dx / dist) * radius;
+      if (Math.abs(passX) > COURT_SPECS.RIGHT_WALL_X - 0.4 || passZ > COURT_SPECS.BACK_WALL_Z - 0.34) side = -side;
+      actor._passSide = side;
+    }
+    if (miss >= radius) return null;
+    // Tangent to their circle; already inside it, steer progressively outward.
+    const half = gap > radius
+      ? Math.asin(radius / gap)
+      : Math.PI / 2 + (1 - gap / radius) * Math.PI / 4;
+    return Math.atan2(oz, ox) - actor._passSide * half;
+  }
+
+  /**
    * Steps physical locomotion with acceleration, inertia, T-recovery speed scaling,
-   * court boundary clamping, and subtle shared-court body clearing.
+   * court boundary clamping, and circling around the other player.
    */
   static stepActorLocomotion(actor, otherActor, dt, params = {}, isRecoveringToT = false) {
     const ma = params.movementAndAI || {};
@@ -232,17 +275,36 @@ export class PlayerMovement {
     const recoveryScale = isRecoveringToT ? Number(ma.tRecoverySpeedScale ?? 0.86) : 1.0;
     const maxSpeed = Math.min(baseMaxSpeed, actor.maxSpeed || baseMaxSpeed) * recoveryScale;
 
-    const locomotionTarget = actor.strokeMotion?.phase === 'swing' && actor.strokeMotion.stepTargetWorld
+    // The stroke's step target holds only until contact; through the follow-through
+    // the planted front foot pushes off toward targetPos, normally the T.
+    const swinging = actor.strokeMotion?.phase === 'swing';
+    const pushingOff = swinging && actor.strokeMotion.contactEmitted;
+    const locomotionTarget = swinging && !pushingOff && actor.strokeMotion.stepTargetWorld
       ? actor.strokeMotion.stepTargetWorld : actor.targetPos;
     const dx = locomotionTarget.x - actor.pos.x;
     const dz = locomotionTarget.z - actor.pos.z;
     const dist = Math.hypot(dx, dz);
+    const other = otherActor !== actor ? otherActor : null;
+    const minGap = Number(ma.passingMinGapM ?? 0.37);
 
     if (dist > 0.04) {
-      // Smooth arrival deceleration within 0.55m of target
-      const arrivalRamp = Math.min(1.0, dist / 0.55);
-      const targetSpeed = maxSpeed * arrivalRamp;
+      // Returning to the T, brake in time to stop on it: the linear ramp starts too late
+      // at recovery speed and overshoots. 0.85 keeps braking within the acceleration limit.
+      // Approaches to the ball keep the linear slow-down within 0.55m of the target.
+      const targetSpeed = isRecoveringToT
+        ? Math.min(maxSpeed, Math.sqrt(2 * 0.85 * accel * dist))
+        : maxSpeed * Math.min(1.0, dist / 0.55);
       _desiredVel.set((dx / dist) * targetSpeed, 0, (dz / dist) * targetSpeed);
+      // The stroke's own step into the ball is left alone. The striker gives way
+      // more: the receiver has right of way to the ball and only avoids contact.
+      // Only players within the look-ahead bend: from farther off they will have
+      // moved before the two meet, and the detour would only cost time.
+      if (other && (!swinging || pushingOff)
+        && Math.hypot(other.pos.x - actor.pos.x, other.pos.z - actor.pos.z) < Number(ma.passingLookAheadM ?? 1.5)) {
+        const clearance = isRecoveringToT ? Number(ma.passingClearanceM ?? 0.8) : minGap;
+        const heading = this._headingAround(actor, other, locomotionTarget, clearance, minGap);
+        if (heading !== null) _desiredVel.set(Math.cos(heading) * targetSpeed, 0, Math.sin(heading) * targetSpeed);
+      }
     } else {
       _desiredVel.set(0, 0, 0);
     }
@@ -251,7 +313,7 @@ export class PlayerMovement {
     const dvX = _desiredVel.x - actor.vel.x;
     const dvZ = _desiredVel.z - actor.vel.z;
     const dvMag = Math.hypot(dvX, dvZ);
-    const maxDv = accel * dt;
+    const maxDv = accel * (pushingOff ? Number(ma.recoveryPushOff ?? 1.6) : 1) * dt;
 
     if (dvMag > maxDv && dvMag > 1e-5) {
       actor.vel.x += (dvX / dvMag) * maxDv;
@@ -261,12 +323,21 @@ export class PlayerMovement {
       actor.vel.z = _desiredVel.z;
     }
 
-    // Subtle body-clearing repulsion so players step around each other in shared court
-    if (otherActor && otherActor !== actor) {
-      const sepX = actor.pos.x - otherActor.pos.x;
-      const sepZ = actor.pos.z - otherActor.pos.z;
+    // Backstop for circling: brake the part of the velocity that heads into the
+    // other player, so that both stopping leaves minGap between body centres.
+    if (other) {
+      const sepX = actor.pos.x - other.pos.x;
+      const sepZ = actor.pos.z - other.pos.z;
       const sepDist = Math.hypot(sepX, sepZ);
       const minPersonalSpace = 0.62;
+      if (sepDist > 0.001) {
+        const closing = -(actor.vel.x * sepX + actor.vel.z * sepZ) / sepDist;
+        const excess = closing - Math.sqrt(Number(ma.passingBrakeScale ?? 3) * accel * Math.max(0, sepDist - minGap));
+        if (excess > 0) {
+          actor.vel.x += (sepX / sepDist) * excess;
+          actor.vel.z += (sepZ / sepDist) * excess;
+        }
+      }
       if (sepDist > 0.001 && sepDist < minPersonalSpace) {
         const push = (minPersonalSpace - sepDist) * 3.2 * dt;
         actor.pos.x += (sepX / sepDist) * push;

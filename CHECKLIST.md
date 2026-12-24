@@ -1,25 +1,112 @@
 ---
 doc_id: "ARGON-SQUASH-CHECKLIST-001"
-architecture: "DOCS/ARCHITECTURE.md v2.8.0"
-change_id: "SQUASH-RACQUET-001"
-status: "racquet source implemented; web release pending; red-shot ownership and stadium mark authorized"
-updated_at: "2026-12-21"
-source_baseline: "001b889ac42b332d88692717336fc22563b48e76"
-architecture_commit: "52dc768f35364ce79f910191275e90135d8da163"
+architecture: "DOCS/ARCHITECTURE.md v2.9.0"
+change_id: "SQUASH-LIFELIKE-001"
+status: "lifelike match in review; web release pending"
+updated_at: "2026-12-22"
+source_baseline: "4b5f639"
+architecture_commit: "c3b833f"
 target_execution_model: "GLM-5.3 or highest available non-reasoning deterministic executor"
 kstore_namespace: "mba.robin.squasharcade"
-acceptance_ref: "DOCS/TEST_RUBRIC.md#portrait-athlete-squash-racquet"
+acceptance_ref: "DOCS/TEST_RUBRIC.md#lifelike-match"
 ---
 
 # Squash Arcade — approved independent implementation checklist
 
 > **Recording reminder — complete (2026-12-21).** Asked Robin once whether a squash video or audio clip has been found for racquet hits and court sounds.
-Architecture: DOCS/ARCHITECTURE.md v2.8.0 (prior tasks retain their original contracts). User approved initial implementation on 2026-10-21; later requests are identified per item. Initial baseline: GitHub 7b1df9b. Historical tasks and operator gates remain in DOCS/HISTORY/CHECKLIST-before-smart-volleys.md; no older pending roadmap is silently included.
+Architecture: DOCS/ARCHITECTURE.md v2.9.0 (prior tasks retain their original contracts). User approved initial implementation on 2026-10-21; later requests are identified per item. Initial baseline: GitHub 7b1df9b. Historical tasks and operator gates remain in DOCS/HISTORY/CHECKLIST-before-smart-volleys.md; no older pending roadmap is silently included.
 
 Four states: `[ ]` unstarted -> `[/]` undertaking -> `[X]` implemented with verification -> `✅` independently semantically validated. AP1–4 adopted; AP5 remains draft. No test-only sibling task and no external live service in coder Accept.
 
 Current operator override: no automated tests for follow-up work. TASK-40–45 test commands below are historical completed-release instructions, not current gates. TASK-46–48 are independent on release 178584f; each includes its own implementation and focused browser observation. No task requires another follow-up task.
 
+
+## TASK-71 — Players circle around each other; ready position further back
+
+- **Status**: [X] (2026-12-23, six matches not used for tuning, seeds 11, 222, 3333, 44444, 555, 6060: no pass under 0.35 m, closest 0.38 m, before 135 and 0.04 m; 5.2 shots per rally, before 5.7; red 49%; "Stroke" 20 and double bounce 45 in 269 points, before 21 and 25 in 265; back in 0.78 s. Ready position unchanged, see architecture.)
+- **Dependencies**: architecture e9da627. Independent of TASK-70.
+- **Requirements**: SQUASH-FOOTWORK-001, "Circling" and "Ready position". Movement physics change directed by the operator.
+- **Files**: src/squash/PlayerMovement.js; src/squash/TuningConfig.js and src/squash/TuningPanel.js (values and sliders). Read-only: everything else.
+- **Do**: As the two architecture paragraphs say.
+- **Accept**: Six seeded matches (`gap` and `rallies` of `scripts/observe-lifelike.mjs`): centres closer than 0.35 m in at most 5 passes (124 before), never under 0.25 m; shots per rally at least 5.0; points won by the red player 45 to 60%; "Stroke" calls no more than 25 and points lost to a double bounce no more than 45 in about 250 points; back near the ready position after a wide hit in at most 0.85 s. No stalls, jitter or wall-hugging. Lint clean. No unit test added.
+
+## TASK-70 — One coached step sequence for approach, stroke and recovery
+
+- **Status**: [X] with one line not met (2026-12-24, `steps` and `stats`): same foot twice 2.2%, before 10.9% counted the same way; long approaches 3 steps median, 4 at the 90th percentile; opposite foot last 140 of 140; off the floor outside its own step at most 0.10 s, before up to 1.68 s; position trace unchanged. Not met: recoveries over 2.6 m take 4 and 5 steps, limit 3 and 4, closing step included. Floor sliding rose about 20%, mostly the back toe in the step into contact.
+- **Dependencies**: architecture e9da627.
+- **Requirements**: SQUASH-FOOTWORK-001, "One step sequence".
+- **Files**: src/athletes.js (`footwork` and what it needs); src/squash/StrokeMotion.js (`strideThrough`, the hand-over of the feet, and a stroke-start time if needed). Read-only: PlayerMovement, BallPhysics, ShotController, RacketGrip, lifelike_body.
+- **Do**: As the architecture table and the paragraph under it say. The stroke layer keeps the lead step into contact and the planted shoes; it no longer adds steps of its own after contact.
+- **Accept**: `node scripts/observe-lifelike.mjs steps`: same foot twice running in at most 3% of steps; approaches of 2.6 m or more take at most 3 steps at the median and 4 at the 90th percentile; recoveries of 1.6 m or more likewise, closing step included; opposite foot is the last to step before contact in at least 90% of ground strokes; steps under 0.3 m at most 10%, closing steps aside. `stats` keeps the position trace of the commit it starts from, and its swing, wall and stretch lines are no worse. No sliding or hovering shoes in `strokes`. Existing Node tests pass. Lint clean. No unit test added.
+
+## TASK-69 — Lifelike body by default, switch, replay fix, native path
+
+- **Status**: [X] (observed in the running game 2026-12-23: first frame, both switches mid-match, reload, parameter over saved setting, model blocked, and a body switched on during a replay with every recorded transform equal to an undelayed run; lint clean. Native packages are built from the combined branch.)
+- **Dependencies**: architecture 1f1675f. TASK-64 to 68 are reserved by pull request 3.
+- **Requirements**: SQUASH-BODY-DEFAULT-001; review comments on pull request 2.
+- **Files**: src/lifelike_body.js; src/athletes.js (the attach call and import only); src/game_engine.js (`loadAssetsAndStart` only); src/squash/PointPresentation.js (`nodesOf` only); src/squash/CourtHUD.js (the checkbox); public/court-hud.css (only if the checkbox needs it). Read-only: everything else. The court is out of scope.
+- **Do**: Implement the architecture section. Keep the classic athlete code. `setBody` restores exactly the visibility and jersey-mark positions the classic athlete had. Loading failure logs one console error.
+- **Accept**: In the running game: no parameter shows the lifelike body on the first rendered frame; `?body=classic` shows the classic one; the checkbox switches both ways mid-match and survives a reload; the parameter overrides the saved setting without changing it. With the model held back until a point replay is running, racket and swing arc follow the recording exactly as in an undelayed run, and the body group's own transform stays identity. With the model blocked, the game starts with the classic athlete. The production build contains the model and loads it from a subfolder. Lint clean. No unit test added.
+
+<!-- BEGIN SC8 v1.0 -->
+## Portfolio requirements — SC8 v1.0
+
+Template v1.0, Admin-Manual 509da69f. Project: Squash Arcade. Owner: Robin. Added 22 December 2026 against architecture v2.9.0. Surfaces: web app, Linux desktop, Windows desktop, Android. No row is implemented or waived. The new menus are the next step of the lifelike plan; screens, files and rubric IDs are assigned there, before that step's architecture. HOME rows have no screen or owner module yet.
+
+- [ ] **HOME-01 · Entry and history (SC9)** — Accept when every first-use and returning Home exposes What's New, an eligible in-feed card and reachable history, including direct entry to an active workspace. No interruption, focus theft or fabricated content.
+- [ ] **HOME-02 · Publication and targeting (SC9)** — Accept when one authorized publisher can schedule, localize, target, withdraw and expire announcements across selected apps without a binary update. Release facts match the release manifest. Ineligible content stays hidden.
+- [ ] **HOME-03 · State and offline use (SC9)** — Accept when unread, read and dismissed states survive restart, revisions deduplicate, cached content respects expiry and core work continues offline. Push and login are optional.
+- [ ] **HOME-04 · Measurement (SC9)** — Accept when permitted impressions, opens, actions, dismissals and attributed outcomes use stable IDs, avoid duplicate counts and respect telemetry choices. With collection disabled, the full feature remains usable and sends no analytics.
+- [ ] **UI-01 · Design authority (SC10)** — Accept when each screen maps to accessible versioned design source, the product brand rules, semantic tokens and a named component implementation. Open: the Broadcast Night and Studio Dark screens are on a design canvas and are not yet frozen under `LIBS/UI/` (TC12).
+- [ ] **UI-02 · Interaction and accessibility (SC10)** — Accept when navigation, controls, focus, feedback, content states and supported input modes meet the product profile on each declared surface.
+- [ ] **UI-03 · Visual regression (SC10)** — Accept when the rubric identifies the approved baseline, comparison states, device or viewport matrix, evidence location and disposition of visual differences for each affected surface.
+<!-- END SC8 v1.0 -->
+
+## TASK-68 — Smooth recovery to the T from the moment of contact
+
+- **Status**: [X] implemented in 3a19ded; awaiting independent validation
+- **Dependencies**: architecture 78057e1; TASK-67 in place.
+- **Requirements**: SQUASH-LIFELIKE-001, "Smooth recovery to the T". Movement physics change directed by the operator.
+- **Files**: src/squash/PlayerMovement.js (`stepActorLocomotion` only); src/athletes.js (`footwork` closing step only); src/squash/TuningConfig.js (`movementAndAI.recoveryPushOff: 1.6` with a comment); src/squash/TuningPanel.js (one slider). Read-only: everything else.
+- **Do**: Exactly the first four bullets of the architecture paragraph (push-off, braking, closing step). `strokeMotion.contactEmitted` with phase `swing` marks contact to end of follow-through.
+- **Accept**: Back at the T both shoes are flat and the body does not pass the T by more than 0.05 m. `node scripts/observe-lifelike.mjs rallies`: at 0.3 s after a hit the median extra distance to the T is at most 0.20 m; median time back within 0.9 m is at most 0.80 s; points won by the red player 45 to 60%; mean shots per rally at least 5.2. `stats`: swing, facing and wall lines no worse than at TASK-67. Shoes do not slide in `strokes`. Lint clean. No unit test added.
+
+## TASK-67 — Keep the drawn player inside the side walls; clean crowd hair
+
+- **Status**: [X] implemented in 492436f; evidence DOCS/VERIFICATION/lifelike-match-20261222.md; independent validation pending
+- **Dependencies**: architecture bf78d31; TASK-65 and TASK-66 in place.
+- **Requirements**: SQUASH-LIFELIKE-001, "Inside the court" and "Seated crowd hair".
+- **Files**: src/squash/RacketGrip.js; src/athletes.js (`finishPose` only); src/game_engine.js (`_updateAthlete` call and import only); src/squash/SeatedCrowd.js (`person` hair only). Read-only: src/lifelike_body.js, StrokeMotion, PlayerMovement, BallPhysics, racket_kinematics.
+- **Do**: As the two architecture paragraphs say. Wall planes come from `COURT_SPECS`. The correction must grow smoothly from zero as the head nears the limit, so nothing snaps. Hair is one partial sphere, same centre as the head, about 1.08 times its size, tilted back so the face stays clear.
+- **Accept**: `node scripts/observe-lifelike.mjs stats` reports: position trace -1081932899 and score 4-3; head, both hands and racket through a side wall in 0 frames; largest arm stretch no more than 1.21x in a swing and 1.05x otherwise; the swing and facing lines no worse than before. Wide swings look natural in `strokes`. Crowd hair has a clean edge at the close desktop camera. Lint clean. No unit test added.
+
+## TASK-66 — Traditional side-on swing that carries into the recovery
+
+- **Status**: [X] implemented in 6445f47; evidence DOCS/VERIFICATION/lifelike-match-20261222.md; independent validation pending
+- **Dependencies**: architecture 1b503ff; shares `footwork` with TASK-65, so one coder does both.
+- **Requirements**: SQUASH-LIFELIKE-001, "Traditional swing" table.
+- **Files**: src/squash/StrokeMotion.js (`update` yaw targets only, plus two constants); src/athletes.js (`footwork` facing only); tests/stroke-motion.test.mjs (only assertions that state the replaced 55 degree angle). Read-only: PlayerMovement, BallPhysics, ShotController, racket_kinematics, RacketGrip.
+- **Do**: (1) Replace the literal 55 degree contact target with `CONTACT_YAW` (78 degrees) and both follow-through targets of 0.16 rad with `THROUGH_YAW` (25 degrees) past the front wall. (2) In `footwork`, let the wind-up reach full weight for a near ball while travelling: combine the existing remaining-distance factor with `1 - smoothstep(ball distance, 1.2, 2.2)` by maximum. (3) After a stroke, while travel still points to the hitting side, face `ready` rather than the travel direction, so the turn never reverses. Overhead strokes, step timing, shoe planting, contact timing and positions stay as they are.
+- **Accept**: `node scripts/observe-lifelike.mjs stats` reports: position trace -1081932899 and score 4-3, unchanged; median contact angle 75 to 80; at least 85% of ground strokes start 60 degrees or more side-on; opposite shoe in front in every stroke; median turning back within 0.6 s is 0 and the 90th percentile at most 10 degrees. No unit test added. Lint clean.
+
+## TASK-65 — Match camera by device, facing the front wall, readable Studio Dark
+
+- **Status**: [X] implemented in 6445f47; evidence DOCS/VERIFICATION/lifelike-match-20261222.md; independent validation pending
+- **Dependencies**: TASK-64 source 7d02641; architecture c3b833f.
+- **Requirements**: SQUASH-LIFELIKE-001; §4.7 match camera table; "Facing" and "Studio Dark visibility".
+- **Files**: src/squash/CourtCamera.js; src/squash/TuningConfig.js; src/game_engine.js (`_closeCamera` and its import only); src/athletes.js (`footwork` only); src/squash/CourtLook.js (`LOOKS.studio_dark` only). Read-only: StrokeMotion, PlayerMovement, BallPhysics, RulesEngine, CourtGeometry.
+- **Do**: (1) Export `usesCloseCamera(setting, aspect, coarsePointer)` from CourtCamera: `'close'` true, `'court'` false, otherwise `!coarsePointer && aspect >= 1.2`. Set the `matchCamera` default to `'auto'` with a comment naming the three values. `_closeCamera(mode)` stays limited to RALLY_CAM and calls the function with `this.camera.aspect` and one MediaQueryList for `(pointer: coarse)` held by the engine. (2) In `footwork`, limit the travelling facing to `MAX_TURN` (90 degrees) either side of PI. Side when travel has a backward component comes from `gait.side`, fixed at run start or cut; forward travel uses its natural side. Leave ready, wall, wind-up, gait distance, step count, shoe targets and swing yaw untouched. (3) Lighten the Studio Dark side walls and extend the two rear rim lights so that a dark-haired head in either front corner separates from the wall. Broadcast Night, court markings and exposure stay as they are.
+- **Accept**: Desktop 1280x720 rally uses the close view; phone 390x844 and 844x390 and a 700x900 desktop window show all four floor corners; resizing across 1.2 switches without reload. Travelling players never exceed 90 degrees from the front wall in rally play. `node scripts/observe-lifelike.mjs stats` keeps position trace -1081932899 and score 4-3, as at 7d02641. Head and front wall readable in Studio Dark in both front corners. Lint clean. No unit tests. Evidence: DOCS/VERIFICATION/lifelike-match-20261222.md.
+
+## TASK-64 — Lifelike match: court themes, body, footwork and reach
+
+- **Status**: [X] (source pushed at 7d02641; Android, real-GPU and left-handed observation pending). This entry was written after the code, which departs from the architecture-then-checklist order.
+- **Dependencies**: [] (master 4b5f639, body trial).
+- **Requirements**: SQUASH-LIFELIKE-001; court theme is the player's choice, Broadcast Night first; steps and orientation come from the physics.
+- **Files**: src/squash/CourtLook.js (new); src/squash/SeatedCrowd.js (new); src/lifelike_body.js; src/athletes.js; src/squash/StrokeMotion.js; src/squash/RacketGrip.js; src/squash/CourtCamera.js; src/squash/TuningConfig.js; src/game_engine.js; src/hud_ui.js; index.html. Read-only: BallPhysics, RulesEngine, PlayerMovement, ShotController.
+- **Do**: Add Broadcast Night and Studio Dark as data over one shared court. Turn the continuous body on by default with `?body=classic` as the way back. Keep planted shoes planted, both down at contact with the lead shoe in front. Turn the racket about its string centre so the arm does not stretch.
+- **Accept**: Four themes selectable in the menu and switchable in play. Ball and player positions equal the previous code in a seeded trace. Match, replay and phone portrait run without page errors. Evidence: DOCS/VERIFICATION/lifelike-match-20261222.md.
+- **Still unobserved**: frame rate on Android and on a real GPU; left-handed play with the lifelike body.
 
 ## TASK-63 — Red owns shot chips; stadium uses Robin's supplied Roche logo
 

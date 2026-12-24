@@ -128,7 +128,7 @@ test('opposite foot lifts and plants 0.28m forward while support stays anchored 
   near(planted.z, start.z - 0.28);
   near(planted.y, start.y);
   near(actor.strokeMotion.progress, 0.34);
-  near(actor.root.rotation.y, Math.PI - THREE.MathUtils.degToRad(55));
+  near(actor.root.rotation.y, Math.PI - THREE.MathUtils.degToRad(78));
 });
 
 test('PlayerMovement supplies an inertial step without jumping actor or ball positions', () => {

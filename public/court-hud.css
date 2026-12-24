@@ -28,6 +28,7 @@
 .court-menu-controls button { min-height:40px;font-size:11px;white-space:normal; }
 .court-menu-controls .hud-tactical-pill { flex:1 1 100px;justify-content:center; }
 .court-menu-controls .wii-games-pill { display:none; }
+.court-menu-controls .body-toggle { display:flex;align-items:center;gap:8px;min-height:40px;font-size:11px;font-weight:800;cursor:pointer; }
 .court-menu-controls #webcam-pip-card { position:relative;align-self:center; }
 #court-upper-readout { position:fixed;top:78px;left:12px;width:min(440px,calc(100vw - 24px));z-index:18;pointer-events:none;display:flex;flex-direction:column;gap:5px; }
 #court-upper-readout .red-control-card { align-self:stretch;font-size:10px;text-align:left;padding:5px 9px;gap:2px; }

@@ -92,6 +92,11 @@ export const DEFAULT_TUNING_PARAMS = {
     playerMaxSpeedMps: 6.8,         // Realistic squash sprint speed (m/s)
     playerAccelerationMps2: 18.5,   // Acceleration / lunge burst (m/s^2)
     tRecoverySpeedScale: 0.86,      // Recovery pace multiplier toward the T (never instantaneous)
+    recoveryPushOff: 1.6,           // Acceleration multiplier from contact to end of follow-through (front-foot push-off)
+    passingClearanceM: 0.8,         // Circling: room between body centres the striker steers for; the receiver only avoids contact
+    passingMinGapM: 0.37,           // Body centres are braked so as not to come closer than this
+    passingLookAheadM: 1.5,         // Players nearer than this start to bend round each other
+    passingBrakeScale: 3,           // Higher brakes later and harder into the minimum gap
     tTargetZ: 0.92,                 // Z coordinate of tactical T recovery (just behind +0.565m short line)
     tTargetX: 0.0,                  // X coordinate of tactical T recovery
     aiAnticipationStrength: _envNum('VITE_SA_AI_ANTICIPATION', 0.68),   // How strongly AI leans based on pattern memory & windup disguise
@@ -116,7 +121,8 @@ export const DEFAULT_TUNING_PARAMS = {
 
   // --- 4. Court & Rules Configuration ---
   rulesAndView: {
-    courtTheme: 'psa_glass',        // 'psa_glass' | 'hardwood_club' | 'neon_studio'
+    matchCamera: 'auto',            // 'auto' (close on desktop, whole court on phones) | 'close' follows the players | 'court' keeps the whole court in frame
+    courtTheme: 'psa_glass',        // 'psa_glass' (Broadcast night) | 'studio_dark' | 'hardwood_club' | 'neon_studio'
     scoringMode: 'PAR_11',          // 'PAR_11' | 'ARCADE_5' | 'HIHO_9'
     tinHeightMeters: 0.48,          // 0.48m club / 0.43m PSA pro
     interferenceRule: 'LET_STROKE', // 'LET_STROKE' | 'ARCADE_NO_FAULT'

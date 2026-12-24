@@ -1,13 +1,13 @@
 ---
 doc_id: "ARGON-SQUASH-ARCH-001"
 title: "Argon Squash — Physical Chess, Wonder First: Modular Architecture & Digital Twin"
-version: "2.8.0"
-status: "TARGET — authentic squash equipment for portrait athletes; earlier queued work unchanged"
-change_id: "SQUASH-RACQUET-001"
-source_baseline: "001b889ac42b332d88692717336fc22563b48e76"
-operator_authority: "2026-12-21 — correct tennis-like racquets; preserve gameplay and portraits"
-acceptance_ref: "DOCS/TEST_RUBRIC.md#portrait-athlete-squash-racquet"
-updated_at: "2026-12-21"
+version: "2.9.0"
+status: "TARGET — lifelike court themes, body, footwork, facing and match camera; earlier queued work unchanged"
+change_id: "SQUASH-LIFELIKE-001"
+source_baseline: "4b5f639"
+operator_authority: "2026-12-22 — lifelike presentation, player-chosen court theme, footwork from the physics; camera choice of 2026-12-22"
+acceptance_ref: "DOCS/TEST_RUBRIC.md#lifelike-match"
+updated_at: "2026-12-22"
 target_execution_model: "GLM-5.3 / Non-Reasoning Deterministic Executor"
 kstore_namespace: "mba.robin.squasharcade"
 kstore_schema_version: "1.3"
@@ -110,7 +110,7 @@ All modules (`CourtGeometry`, `BallPhysics`, `NickCollisionModel`, `PlayerMoveme
 ## 3. Modular Subsystem Interfaces
 
 ### 3.1 `CourtGeometry` (`src/squash/CourtGeometry.js`)
-- **Responsibility**: Builds and updates the 3D four-wall squash court mesh hierarchy, markings, tin, glass reflections, T-zone tactical floor indicator, and visual themes (`psa_glass`, `hardwood_club`, `neon_studio`).
+- **Responsibility**: Builds and updates the 3D four-wall squash court mesh hierarchy, markings, tin, glass reflections, T-zone tactical floor indicator, and visual themes (`psa_glass`, `studio_dark`, `hardwood_club`, `neon_studio`).
 - **Interface**:
   - `COURT_SPECS`: Frozen object of canonical court coordinates.
   - `class CourtGeometry`:
@@ -376,6 +376,16 @@ Successful contact alone must not grant an exact nick. At committed human drop/k
 
 The normal Rally/Auto and serve cameras must show all four floor corners and the legal wall envelope at desktop, landscape and portrait aspect ratios, even during lateral tracking. Fit the court envelope to the actual perspective frustum with HUD margin rather than a fixed camera distance. Preserve the existing view direction, field of view and bounded lateral tracking, pulling back only as required. Cinematic replay is temporary and must restore the selected gameplay camera immediately on exit. Keep orbit cameras inside side walls to avoid opaque wall occlusion. The source camera constants in 96c84d4, the recovered local snapshot and 7b1df9b match; do not claim a particular synced commit caused the observed viewport change.
 
+**Match camera by device (SQUASH-LIFELIKE-001; operator choice of 22 December 2026, which supersedes the all-corners rule for desktop rallies only).** `rulesAndView.matchCamera` defaults to `'auto'`. `'close'` and `'court'` force one view.
+
+| Setting | Screen | Rally camera |
+|---|---|---|
+| `'auto'` | Fine primary pointer and aspect ratio of at least 1.2 | Close: both players, the ball and the front wall to 2.2 m stay in frame; unused corners may leave it |
+| `'auto'` | Coarse primary pointer (phone, tablet), either orientation, or aspect ratio below 1.2 | Whole court: all four corners |
+| `'close'` / `'court'` | Any | As named |
+
+`usesCloseCamera(setting, aspect, coarsePointer)` in `src/squash/CourtCamera.js` is the only place this is decided. The engine calls it every frame with the live aspect ratio, so resizing or rotating changes the view without a reload. The serve camera and every other camera keep the whole-court rule.
+
 ### 4.8 Stroke orientation and mirrored backhands (TASK-46)
 
 The character rig's eyes and chest face local +Z. Root yaw PI faces the front wall; positive offset closes a right-handed backhand toward the left wall, negative offset closes a forehand toward the right wall. Stroke preparation, contact, follow-through, recovery and locomotion use that same convention, with handedness mirroring the stance once. The ordinary ball-tracking yaw is continuous across the actor's centre line. The racket controller honours an explicit stroke side selected relative to the actor; its legacy court-half anticipation must never replace that side. Preserve opposite-foot planting, existing racket paths and scheduled live contact; orientation must not alter reach, ball physics or shot selection.
@@ -502,3 +512,77 @@ The currently inspected `scripts/stamp-build.mjs` computes BUILD from epoch seco
 Live https://squash.robin.mba/deployment.json reports v1.23.07592, commit 36b65ecd29aa4fec450a0d036e19289a665d41ae. This is the Portrait edition in rebots-online/squash-arcade, not the Unreal rewrite. In the actual subsequent local game, key 5 displayed RED: Kill but the next blue `_commitOpponentSquashStrike` carried requested smash and produced VOLLEY KILL. A later legal second floor bounce produced `Two Bounces`, winner opponent and one score increment. The exact operator rally is unavailable. The confirmed cause is shared spectatorShotNudge consumption in both AI callbacks; `_stepPhysics` must allow only the red/player callback to consume it. Blue's normal tactical choice remains unchanged. Keep nudge expiry, red-choice feedback, contact eligibility, physics and scoring unchanged; user control must never be silently redirected to blue. Retain nudge until red's next eligible attempt or expiry, and clear on point reset as existing. No general restitution or physics tuning change. In the actual browser, press 5 during red's outgoing shot and observe blue receiving normally followed by red's next eligible kill; record lastHitter, requested shot and floor-bounce/ruling/score on legal terminal contact. Distinguish a let, nick, handout or return between bounces from a missed point. Do not assert the exact reported rally was reproduced.
 
 The stadium generator currently draws two unauthorized pharmaceutical-style hexagons in `drawRocheHexSampleLogo`. Use Robin's supplied original 64×64 alpha WebP, `src/assets/rochefavico.webp` (from the user's attachment), not a recreated or redrawn mark. Import it via Vite in a new `src/squash/StadiumBranding.js` module; inline the small asset where Vite config allows. Load/decode once before canvas creation in `loadAssetsAndStart`, then create the two CanvasTexture variants with existing flipY, material/transparency and UV placements. Retain central ROCHE SQUASH wordmark and position; draw original logo at both existing flank centres, aspect-preserving with alpha and no pharmaceutical hexagon/outline. Use same image for both sides. Preserve arena layout and surrounding geometry. New helper owns image decode and logo/banner render; remove obsolete pharmaceutical drawing code from runtime, preserve repository history. If the logo fails to decode, report the real failure in console and retain the existing plain ROCHE SQUASH wordmark without a fabricated logo; do not stop the game. Verify logo texels and both stands in actual court and confirm offline build inventory. Source fixes follow prior racquet change; do not erase the pending v1.24.63832 release or its bundle.
+
+## Lifelike court themes, footwork and facing (SQUASH-LIFELIKE-001)
+
+`src/squash/CourtLook.js` dresses the shared court. Each entry in `LOOKS` is data: background, exposure, light panels, lights and court materials. `psa_glass` is Broadcast Night (glass show court, seated crowd, lighting rig) and `studio_dark` is Studio Dark (one spotlight, no crowd). `hardwood_club` and `neon_studio` keep the original scene. A theme never changes the court markings, camera or physics. The original star and impact bursts are off in the lifelike themes. Touch devices, or `?quality=low`, get no floor mirror, smaller shadows and fewer spectators.
+
+The continuous body in `src/lifelike_body.js` is on by default; `?body=classic` shows the jointed one. Steps come from physical travel: a shoe stays planted until the body passes it, then steps. Both shoes are down at contact with the lead shoe in front, and the back toe may drag into a wide lunge. `fitRacketToReach` turns the racket about its string centre so the hand stays within reach, without moving the contact point or the face.
+
+**Facing.** Squash players face the front wall, not each other. While travelling, `footwork()` in `src/athletes.js` turns the body toward the direction of travel but never more than `MAX_TURN` = 90 degrees (square to the side wall) from the front wall (root yaw PI). A player moving back therefore side-steps or backs up with the chest toward the front wall. The turning side is chosen when a run starts, from `gait.side`, and held until the next run or cut, so the body does not flip when travel is nearly straight back. Court positions, step count, step timing, the wall-side stance (90 degrees) and the stroke's own rotation do not change. The feet already step along the travel direction in court coordinates.
+
+**Traditional swing (operator direction, 22 December 2026).** The swing begins with the player square to the side wall, sideways to the front wall, swinging off the opposite foot, with momentum across the body that continues as they recover the T. This replaces the 55 degree contact angle of TASK-46. Angles are measured from the front wall toward the hitting side.
+
+| Moment | Body angle | Owner |
+|---|---|---|
+| Ball within reach, before the swing | 90: the wind-up reaches it even while the player is still travelling, once the ball is near | `footwork()` in `src/athletes.js` |
+| Loading | 90 | `StrokeMotion.update` |
+| Contact | `CONTACT_YAW` = 78, still side-on, opposite shoe planted in front | `StrokeMotion.update` |
+| End of follow-through | `THROUGH_YAW` = 25 past the front wall, across the body | `StrokeMotion.update` |
+| Recovery | Continues the same way round toward the T; never turns back to the hitting side while the player drifts outward from the stroke | `footwork()` |
+
+The rear shoe comes through as the first recovery step. These are pose changes. Ball flight, contact time, contact point, court positions and movement speed stay as they are. Position after contact is covered next.
+
+**Smooth recovery to the T (operator direction, 22 December 2026: "recovering after a swing off the opposite foot should be a smooth motion back to the T").** This is a movement physics change. Players usually meet the ball while still running, at about 4.3 m/s away from the T. Until now the stroke's step target held them through the follow-through, and ordinary acceleration needed about 0.3 s to stop them.
+
+- In `PlayerMovement.stepActorLocomotion`, the stroke's step target applies only until contact. From contact the player heads for `targetPos`, normally the T.
+- From contact to the end of the follow-through, the planted front foot pushes off: acceleration is `movementAndAI.recoveryPushOff` (1.6) times `playerAccelerationMps2`. Velocity still changes continuously, so there is no jump.
+- Returning to the T, the player brakes in time to stop on it: target speed is the smaller of the top recovery speed and `sqrt(2 * 0.85 * playerAccelerationMps2 * distance)`. The older linear slow-down began 0.55 m out, too late at 5.85 m/s, so players ran about 0.4 m past the T and stepped back. Approaches to the ball keep the linear rule.
+- Stopping without that overshoot leaves the trailing shoe behind. When a player who isn't receiving stops with the back shoe more than 0.12 m from its standing place, `footwork` adds one closing step that brings it under the hips.
+- The same rule serves both players. Top speed, ball flight, contact timing and shot choice are unchanged.
+
+Push-offs of 1, 1.6 and 2.2 were compared over about 250 points each. 1 left the drift almost as it was. 2.2 reversed the body within about 0.1 s, too abrupt for a real player. 1.6 cut the drift at 0.3 s from 0.44 m to 0.17 m, with points shared 53 to 47.
+
+**Inside the court.** The swing's lean and lunge could carry the head and hands through a side wall: hidden in Studio Dark, visible through the glass in Broadcast Night. No part of the drawn player may pass a side wall. `keepInside(actor)` in `src/squash/RacketGrip.js`, called by `_updateAthlete` after the racket grip is placed and before `fitRacketToReach`, tips the trunk away from the near wall at the hips until a 0.12 m head clears it. `finishPose` applies the same limit after its own lean. `fitRacketToReach` keeps the hands 0.05 m inside: near contact by turning the racket about the centre of its strings, so the contact point stays put, and otherwise by carrying the racket closer. The free hand is clamped the same way. Root position, foot plants, contact time and the ball are not touched.
+
+**Seated crowd hair.** Hair is a cap concentric with the head and slightly larger, open at a clean hairline. Two crossing low-detail ellipsoids gave a jagged edge.
+
+**Studio Dark visibility.** Players' heads and the front wall must stay distinct from the surroundings. The side walls are a lighter charcoal than the background, and the two rear rim lights reach the front corners. These are values in `LOOKS.studio_dark` only.
+
+**Observed and not changed.** The two players can pass within about 0.5 m of each other near the T and overlap on screen. That comes from the movement simulation, which this change does not touch.
+
+## Lifelike body by default (SQUASH-BODY-DEFAULT-001, operator request 23 December 2026)
+
+The skinned body in `src/lifelike_body.js` is the standard look. The original athlete stays in the code, so players can switch back.
+
+**Choosing the body.** `lifelike` or `classic`, first match wins: the `body` address parameter; the saved setting (localStorage key `body`); `lifelike`. Unknown values are ignored. An address parameter applies to that visit and is not saved. Storage that throws counts as empty.
+
+**Switching.** The menu section "Sound, camera & controls" has a labelled checkbox, "Lifelike players". It saves the setting and changes all four actors at once, during a match too, without a reload. `setBody(actor, lifelike)` shows one set of parts and hides the other; it never changes gameplay state. If the player starts in classic, the model loads on first switch.
+
+**Loading.** The model address is `./assets/models/athlete.glb`, relative like the other models, so it resolves in the web app, a subfolder, and the Tauri desktop and Android builds. When lifelike is chosen, startup waits for the model alongside the stadium, so the first frame shows the right body. If it can't load, the classic athlete stays and the game starts.
+
+**Replays.** `PointPresentation` pairs recorded transforms with nodes by index, so the node list must not change in the middle of a replay. The `LifelikeBody` group and everything in it are left out of recording and playback, and so are the jersey marks, which sit further out on the lifelike shirt; the body poses itself from the rig, which is recorded. A body that arrives or is switched during a replay therefore changes nothing else.
+
+## Coached footwork and circling (SQUASH-FOOTWORK-001, operator direction 23 December 2026)
+
+"This should follow the 'official' footwork that the coaching (e.g. squash canada) manuals teach, like the circulating coordinated motions." "Set in the traditional footwork, which leads to usually hitting off the opposite leg and few steps in certain order rather than many little steps and random foot order."
+
+Sources: Squash Canada, [Grip, Ready Position and Swing](https://squash.ca/wp-content/uploads/2020/10/Grip-Ready-Position-and-Swing.pdf) and [Gameplay](https://squash.ca/wp-content/uploads/2020/10/Gameplay.pdf). They teach: a ready position about one and a half racquet lengths behind the short line; a split step as the opponent starts the stroke; moving as soon as the ball's direction is known, in as few steps as possible, smooth and balanced; when going back, pivot first and then step; recovering to the T unless the ball is there; clearing the opponent. They don't describe circling step by step, so that part below is this project's reading of the operator's words.
+
+Measured before the change (three seeded matches): long approaches took 3 steps at the median and 5 at the 90th percentile, the opposite foot stepped last in 86% of them, and in recovery the same foot stepped twice running in 19% of steps, because the stroke and the running gait each planned their own steps.
+
+**One step sequence.** `footwork()` in `src/athletes.js` owns every step except the lead shoe's step into contact, which stays with `StrokeMotion`. The order for one exchange is fixed:
+
+| Phase | Feet |
+|---|---|
+| Split step | As the other player's stroke begins, both feet leave the floor together, about 0.03 m, and land together shoulder-width at about contact. Knees bend on landing. Only for a player who is standing or nearly standing. Pose only: it never delays movement; the first running step ends it. |
+| Approach | Steps alternate. Their number is the fewest whose body travel is at most 1.55 m each. The last one is the opposite foot (`leadFoot` for the side being played), so the first foot follows from the count. The split step makes either foot free to start. Going back, the body pivots before the first step leaves the floor. |
+| Contact | Both shoes down, opposite shoe in front. As before. |
+| Push-off | Both shoes stay planted until the body travels back toward its target. The shoe left behind in the direction of travel steps first. |
+| Recovery | Steps alternate from there, fewest that keep each at most 1.55 m, then at most one closing step into the ready stance. |
+
+While a run lasts, a moved target lengthens or shortens the steps still to come. It changes their number only by two, so the finishing foot stays right, and never restarts the order. Only a reversal of direction starts a new run, and its first step is the foot that did not step last. The same foot never steps twice in a row except after a split step. A shoe the body has outrun starts its own step early, from where it is drawn, even while the other shoe is still coming down: the flight phase of a run. If it can't step yet, it stays down and drags its toe. The hips sink up to 0.26 m to keep a back toe planted in a long stance. No shoe hangs in the air outside its own step. Court positions, contact time and ball flight are not touched by this part.
+
+**Circling.** Movement physics, in `PlayerMovement.stepActorLocomotion`. When a player's straight path to the target passes within 0.80 m of the other player and closes on them, the desired direction bends around that player, on the side the path already favours. Both players then turn the same way round, as in coaching: the striker leaves on one side while the receiver comes in on the other. The player who has just hit gives way more (the receiver has right of way to the ball). The bend starts early enough to be a smooth curve within the normal acceleration limit. The old repulsion stays only as a backstop, strong enough that body centres don't come within 0.37 m (`passingMinGapM`); 0.45 m kept receivers off balls played close to the striker. No jumps in position or velocity.
+
+**Ready position.** The recovery target (`movementAndAI.tTargetZ`) stays at z = 0.92 m, about 0.35 m behind the short line. Coaching puts it about 1.0 m behind. On six seeded matches that nothing was tuned on, that depth took points lost to a double bounce from 45 to 57 and "Stroke" calls from 20 to 30. Moving it back needs faster forward movement or earlier reading of the drop shot first.

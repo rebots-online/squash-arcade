@@ -6,13 +6,21 @@ import { getRacketRimWorldPoints } from '../racket_kinematics.js';
 // The rig's eyes and chest face local +Z; PI turns them toward the front wall.
 const FORWARD_YAW = Math.PI;
 const CONTACT_PROGRESS = 0.34;
+// Body angles from the front wall: still side-on at contact, then past the
+// front wall and across the body by the end of the follow-through.
+const CONTACT_YAW = THREE.MathUtils.degToRad(78);
+const THROUGH_YAW = THREE.MathUtils.degToRad(25);
+const MIN_STEP = .34;
 const clamp = THREE.MathUtils.clamp;
 const smooth = (v) => {
   const u = clamp(v, 0, 1);
   return u * u * (3 - 2 * u);
 };
-const angleDelta = (from, to) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
-const mixAngle = (from, to, weight) => from + angleDelta(from, to) * weight;
+// Blend offsets from the front wall, not the shortest difference, so a
+// 180-degree turn never passes through the back wall.
+const frontOffset = (yaw) => Math.atan2(Math.sin(yaw - FORWARD_YAW), Math.cos(yaw - FORWARD_YAW));
+const mixAngle = (from, to, weight) =>
+  FORWARD_YAW + frontOffset(from) + (frontOffset(to) - frontOffset(from)) * weight;
 
 function motionFor(actor) {
   if (!actor.strokeMotion) {
@@ -23,7 +31,8 @@ function motionFor(actor) {
       recoverSec: 0.16, progress: 0, racketDurationSec: 0.34,
       contactEmitted: false, pending: null, contactPos: null,
       leadFoot: 'left', supportFoot: 'right', leadStartWorld: null,
-      leadPlantWorld: null, supportPlantWorld: null, stepTargetWorld: null,
+      leadPlantWorld: null, supportStartWorld: null, supportPlantWorld: null, stepTargetWorld: null,
+      feetDown: false,
       startYawRad: actor.root?.rotation.y ?? FORWARD_YAW,
       recoverYawRad: FORWARD_YAW
     };
@@ -62,6 +71,57 @@ function setFeet(motion) {
 
 function footPivot(actor, foot) {
   return actor.rig?.[foot === 'left' ? 'footLPivot' : 'footRPivot'];
+}
+
+// The lead step follows the other shoe. A lead shoe that has just landed in
+// front stays planted, and any step it does take is a full one.
+function settleLeadStep(actor, motion) {
+  const from = motion.leadStartWorld, to = motion.leadPlantWorld;
+  const floor = actor.pos.y + .082;
+  if (from.y > floor + .01) return;            // mid-step: the stroke finishes it
+  const lead = motion.leadFoot === 'left' ? 1 : -1;
+  const landed = motion.supportStartWorld.y > floor + .01 ? -lead : actor.rig.gait.foot;
+  if (landed === lead && motion.supportStartWorld.z - from.z > .06) {
+    to.copy(from);
+    return;
+  }
+  const dx = to.x - from.x, dz = to.z - from.z, long = Math.hypot(dx, dz);
+  if (long < MIN_STEP) {
+    to.x = clamp(from.x + (long > .01 ? dx / long : 0) * MIN_STEP, -3.06, 3.06);
+    to.z = clamp(from.z + (long > .01 ? dz / long : -1) * MIN_STEP, -4.7, 4.7);
+  }
+}
+
+/**
+ * Feet into contact: the lead shoe makes its committed step, if it has one to
+ * make, and a support shoe caught mid-step lands. From there the running
+ * footwork owns both; with none to take them, they stay planted and ease back
+ * into the pose as the stroke recovers.
+ */
+function strideThrough(actor, motion, recovery) {
+  const lead = clamp(motion.elapsedSec / motion.contactDelaySec, 0, 1);
+  const floor = actor.pos.y + .082;
+  // A support shoe still in the air is down well before the lead one.
+  for (const [name, from, to, u] of [
+    [motion.leadFoot, motion.leadStartWorld, motion.leadPlantWorld, lead],
+    [motion.supportFoot, motion.supportStartWorld, motion.supportPlantWorld, Math.min(1, lead * 2)]
+  ]) {
+    const pivot = footPivot(actor, name);
+    if (!pivot || !from || !to) continue;
+    const at = new THREE.Vector3().lerpVectors(from, to, smooth(u));
+    at.y += Math.sin(Math.PI * u) * Math.min(.10, Math.hypot(to.x-from.x, to.z-from.z) * .36);
+    plantPivot(pivot, at.clone().lerp(pivot.getWorldPosition(new THREE.Vector3()), recovery));
+    // The running gait carries on from where the shoes really are.
+    const leg = actor.rig.legs?.find(l => l.sign === (name === 'left' ? 1 : -1));
+    if (leg?.anchor) {
+      leg.anchor.set(at.x, at.y - floor, at.z);
+      leg.takeoff.copy(leg.anchor);
+    }
+  }
+  const gait = actor.rig.gait;
+  if (lead < 1 || !gait) return;
+  motion.feetDown = true;
+  gait.foot = motion.leadFoot === 'left' ? 1 : -1;
 }
 
 function plantPivot(pivot, worldPosition) {
@@ -118,6 +178,7 @@ export class StrokeMotion {
     }
     motion.startYawRad = motion.yawRad;
     motion.contactPos = null;
+    motion.feetDown = false;
     motion.pending = {
       inputEvent: structuredClone(inputEvent), prepSnapshot: structuredClone(prepSnapshot), isAuto,
       ballRef: ball, rallyStrokeCount: ball.rallyStrokeCount, lastHitter: ball.lastHitter
@@ -127,7 +188,8 @@ export class StrokeMotion {
     const support = footPivot(actor, motion.supportFoot);
     motion.leadStartWorld = lead?.getWorldPosition(new THREE.Vector3()) ?? null;
     motion.leadPlantWorld = motion.leadStartWorld?.clone().add(new THREE.Vector3(0, 0, -0.28)) ?? null;
-    motion.supportPlantWorld = support?.getWorldPosition(new THREE.Vector3()) ?? null;
+    motion.supportStartWorld = support?.getWorldPosition(new THREE.Vector3()) ?? null;
+    motion.supportPlantWorld = motion.supportStartWorld?.clone().setY(actor.pos.y + .082) ?? null;
     // A completed approach has already paid for the lead step. Keep that
     // landing through contact instead of replaying a second 28 cm hop.
     const gait = actor.rig?.gait;
@@ -143,9 +205,25 @@ export class StrokeMotion {
       if (motion.supportPlantWorld) {
         motion.leadPlantWorld.z = Math.max(COURT_SPECS.FRONT_WALL_Z+.18,
           Math.min(motion.leadPlantWorld.z,motion.supportPlantWorld.z-.28));
-        motion.supportPlantWorld.y = actor.pos.y+.082;
       }
       if (actor.racketKinematics?.swingActive) actor.racketKinematics.swingSide = motion.side;
+    }
+    // One committed step: land the lead shoe where the body will be braking,
+    // and further out for a wide or low ball. Never add a second step.
+    if (motion.leadPlantWorld && motion.side !== 'overhead') {
+      const t = motion.contactDelaySec;
+      const reach = new THREE.Vector3(ball.pos.x+ball.vel.x*t-actor.pos.x,0,ball.pos.z+ball.vel.z*t-actor.pos.z);
+      const wide = clamp(reach.length()-.55,0,.45);
+      reach.setLength(wide).addScaledVector(actor.vel,.12);
+      motion.leadPlantWorld.x = clamp(motion.leadPlantWorld.x+reach.x,-3.06,3.06);
+      motion.leadPlantWorld.z = clamp(motion.leadPlantWorld.z+reach.z,-4.7,4.7);
+      motion.leadPlantWorld.y = Math.min(motion.leadPlantWorld.y,actor.pos.y+.082);
+      // The lead shoe stays the front one, even when carried toward the back glass.
+      if (motion.supportPlantWorld) motion.leadPlantWorld.z = Math.min(motion.leadPlantWorld.z,
+        Math.max(-4.7,motion.supportPlantWorld.z-.28));
+    }
+    if (gait && motion.leadPlantWorld && motion.supportStartWorld && motion.side !== 'overhead') {
+      settleLeadStep(actor, motion);
     }
     motion.stepTargetWorld = actor.pos.clone();
     motion.stepTargetWorld.z = clamp(actor.pos.z - 0.28, COURT_SPECS.FRONT_WALL_Z + 0.65, COURT_SPECS.BACK_WALL_Z - 0.34);
@@ -182,15 +260,15 @@ export class StrokeMotion {
           const load = smooth(u / 0.35);
           const open = smooth((u - 0.35) / 0.65);
           const loadingYaw = mixAngle(motion.startYawRad, loadedYaw, load);
-          motion.yawRad = mixAngle(loadingYaw, FORWARD_YAW + sign * THREE.MathUtils.degToRad(55), open);
+          motion.yawRad = mixAngle(loadingYaw, FORWARD_YAW + sign * CONTACT_YAW, open);
         } else {
-          motion.yawRad = mixAngle(FORWARD_YAW + sign * THREE.MathUtils.degToRad(55), FORWARD_YAW - sign * 0.16,
+          motion.yawRad = mixAngle(FORWARD_YAW + sign * CONTACT_YAW, FORWARD_YAW - sign * THROUGH_YAW,
             smooth(afterContact / motion.followThroughSec));
         }
       }
     } else {
       if (motion.phase !== 'recover') {
-        motion.recoverYawRad = motion.side === 'overhead' ? motion.yawRad : FORWARD_YAW - sign * 0.16;
+        motion.recoverYawRad = motion.side === 'overhead' ? motion.yawRad : FORWARD_YAW - sign * THROUGH_YAW;
         motion.yawRad = motion.recoverYawRad;
       }
       motion.phase = 'recover';
@@ -208,6 +286,7 @@ export class StrokeMotion {
 
   static applyPose(actor, ball) {
     const motion = motionFor(actor);
+    motion.contactWeight = 0;
     if (motion.phase === 'idle') return false;
     if (motion.phase === 'prepare' && actor.rig?.gait) motion.yawRad = actor.rig.gait.yaw;
     const active = motion.phase === 'swing' || motion.phase === 'recover';
@@ -229,26 +308,25 @@ export class StrokeMotion {
     if (hip) {
       hip.position.y -= 0.06 * (active ? 1 - smooth(follow) : motion.prepareWeight) * (1 - recovery);
       hip.position.z += 0.08 * (active ? smooth(u) : 0) * (1 - recovery);
+      const target = motion.contactPos || ball?.pos;
+      if (active && target && motion.side !== 'overhead') {
+        // Lunge: sink and carry the hips toward the ball, then drive back up.
+        const w = smooth(u) * (1 - smooth(follow)) * (1 - recovery);
+        const to = actor.model.worldToLocal(target.clone());
+        const wide = Math.hypot(to.x, to.z);
+        const carry = w * clamp(wide - .55, 0, .45) / Math.max(.01, wide);
+        hip.position.x += to.x * carry;
+        hip.position.z += to.z * carry;
+        hip.position.y -= w * clamp((.95 - to.y) * .2, 0, .13);
+      }
       hip.rotation.y = THREE.MathUtils.lerp(hip.rotation.y, sign * (active ? 0.16 * (1 - u) - 0.12 * follow : 0.16), poseWeight);
     }
     actor.root.updateMatrixWorld(true);
     if (active) {
-      const lead = footPivot(actor, motion.leadFoot);
+      if (motion.leadStartWorld && !motion.feetDown) strideThrough(actor, motion, recovery);
       const support = footPivot(actor, motion.supportFoot);
-      if (lead && motion.leadStartWorld) {
-        const ordinary = lead.getWorldPosition(new THREE.Vector3());
-        const desired = new THREE.Vector3().lerpVectors(motion.leadStartWorld, motion.leadPlantWorld, smooth(u));
-        if (!motion.entered) desired.y += Math.sin(Math.PI * u) * 0.10;
-        plantPivot(lead, desired.lerp(ordinary, recovery));
-      }
-      if (support && motion.supportPlantWorld) {
-        const ordinary = support.getWorldPosition(new THREE.Vector3());
-        const desired = motion.supportPlantWorld.clone();
-        desired.z += 0.10 * smooth(follow);
-        desired.y += 0.035 * Math.sin(Math.PI * follow);
-        plantPivot(support, desired.lerp(ordinary, recovery));
-        support.rotation.x += 0.22 * Math.sin(Math.PI * follow) * (1 - recovery);
-      }
+      const stepping = actor.rig.legs?.find(l => l.sign === (motion.supportFoot === 'left' ? 1 : -1))?.u < 1;
+      if (support && !stepping) support.rotation.x += 0.22 * Math.sin(Math.PI * follow) * (1 - recovery);
     }
     // A bounded reach adjustment brings the existing racket path to the live contact,
     // without translating either game body. The hand follows the resulting grip.
@@ -262,7 +340,7 @@ export class StrokeMotion {
       const contactWeight = motion.progress < CONTACT_PROGRESS
         ? smooth((motion.progress - 0.08) / (CONTACT_PROGRESS - 0.08))
         : 1 - smooth((motion.progress - 0.38) / 0.30);
-      const weight = contactWeight * (1 - recovery);
+      const weight = motion.contactWeight = contactWeight * (1 - recovery);
       // This bounds correction of the legacy local pose, not game-body reach.
       // The engine separately enforces a 1.15m actor-to-ball horizontal reach.
       if (delta.length() > 2.5) delta.setLength(2.5);
@@ -290,7 +368,9 @@ export class StrokeMotion {
     motion.leadStartWorld = null;
     motion.leadPlantWorld = null;
     motion.supportPlantWorld = null;
+    motion.supportStartWorld = null;
     motion.stepTargetWorld = null;
+    motion.feetDown = false;
   }
 }
 

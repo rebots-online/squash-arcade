@@ -1,4 +1,4 @@
-import { syncRacketGrip } from './squash/RacketGrip.js';
+import { syncRacketGrip, keepInside, fitRacketToReach } from './squash/RacketGrip.js';
 import { loadStadiumLogo, createRocheSquashStadiumBannerTexture } from './squash/StadiumBranding.js';
 import { createSquashRacquet } from './squash/SquashRacquet.js';
 import { CourtHUD } from './squash/CourtHUD.js';
@@ -25,11 +25,13 @@ import { BallPhysics } from './squash/BallPhysics.js';
 import { RulesEngine } from './squash/RulesEngine.js';
 import { ShotController, SQUASH_SHOT_TYPES } from './squash/ShotController.js';
 import { PlayerMovement } from './squash/PlayerMovement.js';
+import { CourtLook } from './squash/CourtLook.js';
 import { StrokeMotion } from './squash/StrokeMotion.js';
 import { planVolleyContact } from './squash/VolleyPlanner.js';
 import { PointPresentation } from './squash/PointPresentation.js';
+import { lifelikeBody, loadBody } from './lifelike_body.js';
 import { evaluateServeSetup } from './squash/ServeSetup.js';
-import { fitCourtCamera } from './squash/CourtCamera.js';
+import { fitActionCamera, fitCourtCamera, usesCloseCamera } from './squash/CourtCamera.js';
 import { OpponentAI } from './squash/OpponentAI.js';
 import { IntroDirector } from './squash/IntroDirector.js';
 import { TuningPanel } from './squash/TuningPanel.js';
@@ -40,6 +42,7 @@ const FIXED_DT = 1 / 120;
 function normalizeCourtThemeId(rawTheme = 'psa_glass') {
   const t = String(rawTheme || 'psa_glass').toLowerCase();
   if (t.includes('hardwood')) return 'hardwood_club';
+  if (t.includes('studio_dark')) return 'studio_dark';
   if (t.includes('neon') || t.includes('cyber')) return 'neon_studio';
   return 'psa_glass';
 }
@@ -416,6 +419,7 @@ export class ArgonTennisEngine {
     this.tuningStore.onChange((params, detail) => {
       const theme = normalizeCourtThemeId(params.rulesAndView.courtTheme);
       this.courtGeometry.applyTheme(theme);
+      this.courtLook?.apply(theme);
       this.courtGeometry.setTinHeight(params.rulesAndView.tinHeightMeters);
       this.hud?.updateAutoTStatus(params.movementAndAI.autoTReturn !== false);
       this.hud?.updateCourtThemeLabel(theme);
@@ -462,7 +466,6 @@ export class ArgonTennisEngine {
       racketPivot: new THREE.Group(),
       racketMesh: null,
       swingArcMesh: null,
-      shadowBlob: null,
       pos: pos.clone(),
       vel: new THREE.Vector3(),
       targetPos: pos.clone(),
@@ -565,12 +568,6 @@ export class ArgonTennisEngine {
       return mesh;
     };
 
-    this.player.shadowBlob = makeShadow(0.54, 0.82);
-    this.opponent.shadowBlob = makeShadow(0.54, 0.82);
-    this.playerPartner.shadowBlob = makeShadow(0.5, 0.0);
-    this.playerPartner.shadowBlob.visible = false;
-    this.opponentPartner.shadowBlob = makeShadow(0.5, 0.0);
-    this.opponentPartner.shadowBlob.visible = false;
     this.ballShadowBlob = makeShadow(0.22, 0.88);
   }
 
@@ -630,7 +627,7 @@ export class ArgonTennisEngine {
         this.tuningStore.setParam('rulesAndView', 'courtTheme', theme);
       },
       onCycleCourtTheme: () => {
-        const themes = ['psa_glass', 'hardwood_club', 'neon_studio'];
+        const themes = ['psa_glass', 'studio_dark', 'hardwood_club', 'neon_studio'];
         const current = normalizeCourtThemeId(this.tuningStore.params.rulesAndView.courtTheme);
         const idx = themes.indexOf(current);
         const next = themes[(idx + 1) % themes.length];
@@ -1658,9 +1655,11 @@ export class ArgonTennisEngine {
       return new THREE.Group();
     };
 
+    // The body is awaited too, so the first frame already shows the chosen one.
     const [stadiumScene, stadiumLogo] = await Promise.all([
       loadGLB('stadium_court.glb'),
-      loadStadiumLogo()
+      loadStadiumLogo(),
+      lifelikeBody && loadBody()
     ]);
 
     this._prepareSurroundingArena(stadiumScene, stadiumLogo);
@@ -1673,6 +1672,8 @@ export class ArgonTennisEngine {
     this.opponentPartner.root.visible = false;
 
     this._prepareSquashBall();
+    this.courtLook = new CourtLook(this);
+    this.courtLook.apply(this.courtGeometry.theme);
     this._bootInitialStateFromURL();
 
     this.clock.start();
@@ -1763,6 +1764,7 @@ export class ArgonTennisEngine {
     rightCentralBanner.renderOrder = 3;
     stadiumScene.add(rightCentralBanner);
 
+    this.stadiumScene = stadiumScene;
     this.scene.add(stadiumScene);
   }
 
@@ -3895,6 +3897,8 @@ export class ArgonTennisEngine {
     }
 
     syncRacketGrip(actor, dt);
+    keepInside(actor);
+    fitRacketToReach(actor);
     finishPose(actor);
   }
 
@@ -3918,6 +3922,7 @@ export class ArgonTennisEngine {
   }
 
   _spawnStarBurst(pos, count = 8) {
+    if (this.plainEffects) return;
     let spawned = 0;
     for (let i = 0; i < this.starParticles.length && spawned < count; i++) {
       const p = this.starParticles[i];
@@ -3953,7 +3958,7 @@ export class ArgonTennisEngine {
       this.ballShadowBlob.position.z = this.ball.pos.z;
       const s = THREE.MathUtils.clamp(1.1 - this.ball.pos.y * 0.16, 0.42, 1.1);
       this.ballShadowBlob.scale.setScalar(s);
-      this.ballShadowBlob.material.opacity = THREE.MathUtils.clamp(0.88 - this.ball.pos.y * 0.15, 0.25, 0.88);
+      this.ballShadowBlob.material.opacity = THREE.MathUtils.clamp(0.88 - this.ball.pos.y * 0.15, 0.25, 0.88) * (this.plainEffects ? 0.45 : 1);
     }
 
     for (const r of this.bounceRings) {
@@ -4003,6 +4008,7 @@ export class ArgonTennisEngine {
     if (frontCamActive !== this._frontWallTransparent) {
       this._frontWallTransparent = frontCamActive;
       this.courtGeometry?.setFrontWallTransparency(frontCamActive);
+      this.courtLook?.dress();
     }
     if (replayPose) return replayPose;
 
@@ -4029,8 +4035,15 @@ export class ArgonTennisEngine {
       targetPos.set(bx * 0.6, 1.35, -4.94);
       targetLook.set(bx, by, this.ball.pos.z * 0.6 + 1.9);
     } else {
-      targetPos.set(this.player.pos.x * 0.24, 3.22, 9.38);
-      targetLook.set(this.ball.pos.x * 0.2, 1.12, -1.65);
+      if (this._closeCamera(mode)) {
+        // Start near; _fitMatchCamera() retreats until the action is framed.
+        const mid = (this.player.pos.x + this.opponent.pos.x) * 0.5;
+        targetPos.set(mid * 0.30, 2.75, 4.6);
+        targetLook.set(mid * 0.22 + this.ball.pos.x * 0.08, 1.0, -1.65);
+      } else {
+        targetPos.set(this.player.pos.x * 0.24, 3.22, 9.38);
+        targetLook.set(this.ball.pos.x * 0.2, 1.12, -1.65);
+      }
     }
 
     // When the main menu is docked on the left side, gently frame the camera slightly left
@@ -4040,8 +4053,21 @@ export class ArgonTennisEngine {
       targetLook.x -= 0.92;
     }
     return ['RALLY_CAM','SERVE_CAM'].includes(mode)
-      ? fitCourtCamera({targetPos,targetLook,aspect:this.camera.aspect,fov:this.camera.fov})
+      ? this._fitMatchCamera(mode, targetPos, targetLook)
       : { targetPos, targetLook };
+  }
+
+  _closeCamera(mode) {
+    if (mode !== 'RALLY_CAM') return false;
+    this.coarsePointer ??= window.matchMedia('(pointer: coarse)');
+    return usesCloseCamera(this.tuningStore.params.rulesAndView.matchCamera, this.camera.aspect, this.coarsePointer.matches);
+  }
+
+  _fitMatchCamera(mode, targetPos, targetLook) {
+    const {aspect, fov} = this.camera;
+    return this._closeCamera(mode)
+      ? fitActionCamera({targetPos, targetLook, aspect, fov, players: [this.player, this.opponent], ball: this.ball})
+      : fitCourtCamera({targetPos, targetLook, aspect, fov});
   }
 
   _snapCameraImmediate() {
@@ -4057,12 +4083,14 @@ export class ArgonTennisEngine {
 
   _updateCameraRig(dt) {
     const { targetPos, targetLook } = this._computeTargetCameraPose();
-    const blend = 1 - Math.exp(-6.5 * dt);
+    // The close camera drifts in slowly; the fit below pulls it back at once.
+    const close = this._closeCamera(this.manualCameraOverride || this.cameraMode);
+    const blend = 1 - Math.exp(-(close ? 2.4 : 6.5) * dt);
     this.cameraPosSmooth.lerp(targetPos, blend);
     this.cameraLookSmooth.lerp(targetLook, blend);
     const mode=this.manualCameraOverride||this.cameraMode;
     if(this.phase!=='POINT_REPLAY'&&['RALLY_CAM','SERVE_CAM'].includes(mode)) {
-      const fitted=fitCourtCamera({targetPos:this.cameraPosSmooth,targetLook:this.cameraLookSmooth,aspect:this.camera.aspect,fov:this.camera.fov});
+      const fitted=this._fitMatchCamera(mode, this.cameraPosSmooth, this.cameraLookSmooth);
       this.cameraPosSmooth.copy(fitted.targetPos);
     }
     this.camera.position.copy(this.cameraPosSmooth);

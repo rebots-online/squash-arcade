@@ -1,7 +1,7 @@
 {
   "name": "argon-tennis",
   "private": true,
-  "version": "1.23.07592",
+  "version": "1.26.66631",
   "type": "module",
   "scripts": {
     "tauri": "npm exec -y --package=@tauri-apps/cli@2.13.1 -- tauri",
