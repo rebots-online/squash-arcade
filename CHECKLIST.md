@@ -45,7 +45,7 @@ Current operator override: no automated tests for follow-up work. TASK-40–45 t
 - **Dependencies**: none.
 - **Architecture**: SQUASH-CI-001.
 - **Files**: scripts/ci/tauri2-runner-setup.sh (new); scripts/ci/tauri2-cache-prune.sh (new); scripts/ci/tauri2-job.sh (new).
-- **Do**: Install pinned tools once in /opt/tauri2, keep cargo, target, npm, bun, Gradle and Tauri caches between runs, and limit their size. Work on any fresh Ubuntu 24.04 x86_64 machine: check free disk and memory before installing, choose the job count from the machine, and set every Android path variable so an SDK already on the machine cannot conflict. Serve any Tauri 2 app: install the job and prune scripts in /opt/tauri2/bin, give each app its own target folder, and never prune an app that is building.
+- **Do**: Install pinned tools once in /opt/tauri2, keep cargo, target, npm, bun, Gradle and Tauri caches between runs, and limit their size. Work on any fresh Ubuntu 24.04 x86_64 machine: check free disk and memory before installing, choose the job count from the machine, and set every Android path variable so an SDK already on the machine cannot conflict. Include Android platform 36 for Tauri's own library, because jobs cannot write to the SDK folder. Serve any Tauri 2 app: install the job and prune scripts in /opt/tauri2/bin, give each app its own target folder, and never prune an app that is building.
 - **Accept**: A second setup run downloads nothing. Cold and warm builds on the new runner are timed, with peak disk and memory recorded.
 
 

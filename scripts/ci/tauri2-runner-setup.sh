@@ -32,7 +32,8 @@ BUN_SHA256=94559b3b528995a49452f9f2404cec74f2efd7d06e0a000a8cd214b02c3666eb
 CMDLINE_TOOLS=13114758
 CMDLINE_TOOLS_SHA1=5fdcc763663eefb86a5b8879697aa6088b041e70
 NDK=27.0.12077973
-SDK_PACKAGES=(platform-tools 'platforms;android-37.0' 'build-tools;36.0.0' 'build-tools;36.1.0' "ndk;$NDK")
+# Tauri's own Android library compiles against 36, this app against 37.
+SDK_PACKAGES=(platform-tools 'platforms;android-36' 'platforms;android-37.0' 'build-tools;36.0.0' 'build-tools;36.1.0' "ndk;$NDK")
 APT_PACKAGES=(
   build-essential pkg-config git curl ca-certificates zip unzip xz-utils file patchelf 7zip
   libssl-dev libgtk-3-dev libwebkit2gtk-4.1-dev libsoup-3.0-dev librsvg2-dev
