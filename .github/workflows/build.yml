@@ -3,8 +3,9 @@
 # GitHub-hosted machine that installs the same environment first.
 # Design: DOCS/ARCHITECTURE.md, SQUASH-CI-001.
 #
-# This repository is public. Never add pull_request or pull_request_target here:
-# it would run a stranger's code on a machine inside the home network.
+# Connect a self-hosted runner to a private repository only. Never add
+# pull_request or pull_request_target here: on a public repository that would run
+# a stranger's code on a machine inside the home network.
 name: Build all platforms
 
 on:
@@ -35,7 +36,7 @@ concurrency:
 env:
   SQUASH_OFFLINE: '1' # build_all.sh would otherwise publish the live site
   TARGETS: ${{ inputs.targets || 'all' }}
-  PROJECT: squash-arcade
+  PROJECT: ${{ github.event.repository.name }} # cache folder on the runner
   # Public fingerprint of the organization's production certificate.
   ANDROID_CERT_SHA256: 56c13674ef22df95deb1e5c468820e8cfa3ea2f522511749ab7b6e5bde3bd943
 
