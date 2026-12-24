@@ -69,3 +69,25 @@ In the four routes to a side wall or back corner and back, players used to run u
 - Players meet the ball at about 4.3 m/s, so they still travel about 0.2 m further out before turning back.
 - Not observed: frame rate on a real GPU or Android, the desktop and Android builds, left-handed play with the lifelike body.
 - With the capture camera almost level with the back wall, software rendering once drew the floor over a player. It did not appear from other positions. Not checked on a real GPU.
+
+## Coached footwork and circling (TASK-70, TASK-71), 23 and 24 December 2026
+
+Pictures: `lifelike-match/footwork.jpg` (one run, stroke and recovery, seed 1234) and `lifelike-match/strokes.jpg`. Repeat with `scripts/observe-lifelike.mjs steps stats gap rallies`; `SEEDS=11,222,3333,44444,555,6060` plays the matches nothing was tuned on.
+
+| Seeds 99, 1234, 5150 | Before the shoe fix | After |
+|---|---|---|
+| Same foot twice in a row | 10.9% | 2.2% |
+| Steps in an approach over 2.6 m, median / 90th percentile | 3 / 4 | 3 / 4 |
+| Opposite foot lands last in those | 135 of 140 | 140 of 140 |
+| Steps in a recovery over 2.6 m | 4 / 4 | 4 / 5 (limit was 3 / 4) |
+| Shoe in the air outside its own step, longest | 1.68 s | 0.10 s |
+| Sliding on the floor, metres per match | 35.1, 38.7, 32.6 | 43.8, 45.0, 38.6 |
+
+| Six matches not used for tuning | Before circling | After |
+|---|---|---|
+| Passes under 0.35 m between body centres | 135 | 0 |
+| Closest | 0.04 m | 0.38 m |
+| Shots per rally | 5.7 | 5.2 |
+| Double bounces / "Stroke" calls | 25 / 21 in 265 points | 45 / 20 in 269 points |
+
+A ready position 1.23 m back gave 57 double bounces and 30 "Stroke" calls in 277 points, so it stays at 0.92 m.

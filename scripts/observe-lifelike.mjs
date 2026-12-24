@@ -1,7 +1,8 @@
 // Observes the running game for DOCS/TEST_RUBRIC.md "Lifelike match" (L1-L5).
 // Start the game first: npx vite --port 47813 --host 127.0.0.1
 // Usage: node scripts/observe-lifelike.mjs [stats] [views] [strokes] [rallies] [steps] [gap]
-// SEED=1234 plays a different seeded match in stats.
+// SEED=1234 plays a different seeded match in stats; SEEDS=1,2,3,4,5,6 plays
+// different ones in rallies and gap, to check a change on matches it wasn't tuned on.
 // Needs Playwright. Pictures and measurements go to DOCS/VERIFICATION/lifelike-match/.
 import { createRequire } from 'node:module';
 import { execFileSync } from 'node:child_process';
@@ -16,6 +17,7 @@ catch { playwright = require(execFileSync('npm', ['root', '-g'], { encoding: 'ut
 const BASE = process.env.GAME_URL ?? 'http://127.0.0.1:47813/';
 const OUT = fileURLToPath(new URL('../DOCS/VERIFICATION/lifelike-match/', import.meta.url));
 mkdirSync(OUT, { recursive: true });
+const SEEDS = (process.env.SEEDS ?? '99,1234,5150,777,31337,2026').split(',').map(Number);
 const asked = process.argv.slice(2);
 const want = name => !asked.length || asked.includes(name);
 const browser = await playwright.chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
@@ -126,7 +128,7 @@ if (want('stats')) {
 // it compares movement physics before and after a change.
 if (asked.includes('rallies')) {
   const total = { points: [], after: { .1: [], .3: [], .6: [], 1: [] }, home: [], early: [], out: [] };
-  for (const seed of [99, 1234, 5150, 777, 31337, 2026]) {
+  for (const seed of SEEDS) {
     const page = await open({ viewport: { width: 320, height: 240 } });
     const got = await page.evaluate(seed => {
       const e = window.__argonSquash, points = [], hits = [], award = e._awardPoint;
@@ -183,24 +185,41 @@ if (asked.includes('rallies')) {
 }
 
 // The order, number and length of real shoe steps, from the other player's
-// contact to one's own (approach) and back (recovery).
+// contact to one's own (approach) and back (recovery). Then, from the shoes as
+// drawn: time off the floor outside their own step, and sliding on the floor.
 if (asked.includes('steps')) {
-  const all = (await Promise.all([99, 1234, 5150].map(async seed => {
+  const matches = await Promise.all([99, 1234, 5150].map(async seed => {
     const page = await open({ viewport: { width: 320, height: 240 } });
     const got = await page.evaluate(seed => {
-      const e = window.__argonSquash, out = [], track = {};
+      const e = window.__argonSquash, out = [], track = {}, hung = [];
+      let slid = 0, dragged = 0;
       window.__start(seed);
       for (const who of ['player', 'opponent']) track[who] = { air: {}, mode: null };
       for (let i = 0; i < 9000; i++) {
         window.__step();
         for (const who of ['player', 'opponent']) {
           const a = e[who], s = track[who], m = a.strokeMotion;
-          if (e.phase !== 'RALLY') { s.mode = null; continue; }
+          if (e.phase !== 'RALLY') {
+            s.mode = null;
+            for (const f of Object.values(s.air)) { if (f.hung) hung.push(f.hung / 60); f.hung = 0; f.was = null; }
+            continue;
+          }
           const mode = e.ball.lastHitter === who ? 'recovery' : 'approach';
           a.root.updateMatrixWorld(true);
           const both = [];
           for (const [name, pivot] of [['left', 'footLPivot'], ['right', 'footRPivot']]) {
             const at = a.rig[pivot].getWorldPosition(a.pos.clone()), f = s.air[name] ??= { up: false };
+            // A shoe's own step: the running gait's, the split-step hop, or the stroke's lead step.
+            const g = a.rig.gait, stepping = (g.moving && a.rig.legs.find(l => l.sign === (name === 'left' ? 1 : -1)).u < 1)
+              || g.split < .14 || (m.phase === 'swing' && !m.feetDown);
+            const high = at.y - a.pos.y > .082 + .03;
+            if (high && !stepping) f.hung = (f.hung ?? 0) + 1;
+            else if (f.hung) { hung.push(f.hung / 60); f.hung = 0; }
+            if (!high && f.was) {
+              const d = Math.hypot(at.x - f.was.x, at.z - f.was.z);
+              if (d < 1) { slid += d; if (!stepping) dragged += d; }
+            }
+            f.was = high ? null : at;
             const up = at.y - a.pos.y > .105;
             if (up && !f.up) { f.from = at; f.began = i; f.split = false; }
             if (up) both.push(f);
@@ -211,7 +230,8 @@ if (asked.includes('steps')) {
             }
             f.up = up;
           }
-          if (both.length === 2 && Math.hypot(a.vel.x, a.vel.z) < 2.5) both.forEach(f => { f.split = true; });
+          // Both shoes are also up in a running flight, which is not a split step.
+          if (a.rig.gait.split < .14) both.forEach(f => { f.split = true; });
           if (mode !== s.mode) {
             if (s.now) { s.now.net = Math.hypot(a.pos.x - s.now.from.x, a.pos.z - s.now.from.z); s.now.lead = mode === 'recovery' ? m.leadFoot : null; s.now.high = m.side === 'overhead'; s.now.done = !!s.mode; }
             s.last = s.mode ? s.now : null; s.mode = mode; s.at = i;
@@ -219,12 +239,16 @@ if (asked.includes('steps')) {
           }
         }
       }
-      return out.filter(o => o.done && !o.high);
+      return { runs: out.filter(o => o.done && !o.high), hung, slid, dragged };
     }, seed);
     await page.context().close();
     return got;
-  }))).flat();
+  }));
+  const all = matches.flatMap(x => x.runs), hung = matches.flatMap(x => x.hung);
   const at = (v, q) => [...v].sort((a, b) => a - b)[Math.floor(q * (v.length - 1))];
+  const metres = k => matches.map(x => x[k].toFixed(1)).join(' / ');
+  console.log(`shoes off the floor outside their own step: ${hung.length} times, 90th percentile ${at(hung, .9)?.toFixed(2)} s, 95th ${at(hung, .95)?.toFixed(2)} s, longest ${Math.max(0, ...hung).toFixed(2)} s, over 0.2 s ${hung.filter(t => t > .2 + 1e-9).length}, over 0.4 s ${hung.filter(t => t > .4 + 1e-9).length}`);
+  console.log(`shoes sliding on the floor, metres per match: ${metres('slid')}; outside their own step ${metres('dragged')}`);
   for (const mode of ['approach', 'recovery']) for (const [lo, hi] of [[0, .8], [.8, 1.6], [1.6, 2.6], [2.6, 9]]) {
     const runs = all.filter(o => o.mode === mode && o.net >= lo && o.net < hi);
     if (!runs.length) continue;
@@ -243,7 +267,7 @@ if (asked.includes('steps')) {
 
 // How close the two players' centres come while a rally is on.
 if (asked.includes('gap')) {
-  const all = await Promise.all([[99, 1234], [5150, 777], [31337, 2026]].map(async seeds => {
+  const all = await Promise.all([SEEDS.slice(0, 2), SEEDS.slice(2, 4), SEEDS.slice(4)].map(async seeds => {
     const got = [];
     for (const seed of seeds) {
       const page = await open({ viewport: { width: 320, height: 240 } });
