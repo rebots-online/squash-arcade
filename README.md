@@ -31,6 +31,14 @@ Use Node 24 and npm. Run `npm install`, then `npm run dev`. Check with `npm run 
 
 "Build all platforms" builds the web zip, AppImage, deb, rpm, Windows exe and installer, and ARM64 Android packages. It never publishes the site. Download the results from the run page. Prepare a self-hosted Ubuntu 24.04 runner once with `scripts/ci/tauri2-runner-setup.sh`; later builds reuse its tools and caches. "Microsoft Store packages" builds the msi and msix by hand once the Store identity is set. See SQUASH-CI-001 in [the architecture](DOCS/ARCHITECTURE.md).
 
+To connect a prepared runner to a private repository, open that repository's Settings > Actions > Runners > New self-hosted runner, copy the token (it lasts one hour), and run this as root on the runner:
+
+```bash
+cd /opt/actions-runner && runuser -u runner -- ./config.sh --unattended --url https://github.com/OWNER/PRIVATE-REPO --token TOKEN && systemctl restart actions-runner
+```
+
+Another Tauri 2 app can use the same machine: its job runs `/opt/tauri2/bin/tauri2-job APP` before building and `/opt/tauri2/bin/tauri2-cache-prune APP` at the end.
+
 ## Build and recover a release
 
 Use `./build_all.sh` from the repository root. It stamps the version once, builds the web app first, then invokes the native stages. Use `./build_all.sh all --check` to check the toolchains without starting a new release. These checks establish tool availability only. A successful package build also depends on the platform SDKs, local signing configuration and dependencies.

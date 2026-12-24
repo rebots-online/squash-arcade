@@ -32,7 +32,7 @@ Current operator override: no automated tests for follow-up work. TASK-40–45 t
 
 ## TASK-73 — Self-hosted workflow for web, Linux, Windows and Android
 
-- **Status**: [/] (run 51488419063 made every file on a clean GitHub machine, Android unsigned; the self-hosted run is pending).
+- **Status**: [/] (run 51488419063 made every file on a clean GitHub machine, Android unsigned; the same steps passed by hand on the runner container; a registered run is pending).
 - **Dependencies**: none (falls back with a clear message when /opt/tauri2/env.sh is absent).
 - **Architecture**: SQUASH-CI-001.
 - **Files**: .github/workflows/build.yml (new); scripts/android.sh; scripts/android-verify.sh; bun.lock; README.md.
@@ -41,7 +41,7 @@ Current operator override: no automated tests for follow-up work. TASK-40–45 t
 
 ## TASK-72 — Shared Tauri 2 build environment for a self-hosted runner
 
-- **Status**: [/] (clean Ubuntu 24.04 setup 107 s, 3.7 GB; caches 7.7 GB after one full build; peak memory 4.1 GB with 4 jobs. With caches kept, a second full build took 803 s instead of 1964 s. Second setup run, cache-limit removal and timing on the new runner pending). Evidence: DOCS/VERIFICATION/ci-workflows-20261224.md.
+- **Status**: [X] (installed on the runner container; second setup run downloads nothing; 476 s from empty caches, 238 s cached, 3.5 GB peak memory; removal over the limit checked by dry run only). Evidence: DOCS/VERIFICATION/ci-workflows-20261224.md.
 - **Dependencies**: none.
 - **Architecture**: SQUASH-CI-001.
 - **Files**: scripts/ci/tauri2-runner-setup.sh (new); scripts/ci/tauri2-cache-prune.sh (new); scripts/ci/tauri2-job.sh (new).
