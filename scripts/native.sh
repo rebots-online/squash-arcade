@@ -95,6 +95,8 @@ fs.writeFileSync('src-tauri/release.json', JSON.stringify({
   // zeroes. Install the unmodified stamp with each package's documentation.
   bundle: {
     android:{versionCode:major*100000+minor},
+    // Windows Installer limits each part to 65535. See SQUASH-CI-001.
+    windows:{wix:{version:[major,minor,Math.floor(stamp/10)].join('.')}},
     linux: Object.fromEntries(['deb','rpm'].map(format => [format, {
       files: {'/usr/share/doc/squash-arcade/version.txt': fs.realpathSync('version.txt')}
     }]))

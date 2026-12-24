@@ -1,0 +1,176 @@
+# Copyright (C)2026 Robin L. M. Cheung, MBA. All rights reserved.
+# Every Linux-built artifact, on a self-hosted runner, or on a
+# GitHub-hosted machine that installs the same environment first.
+# Design: DOCS/ARCHITECTURE.md, SQUASH-CI-001.
+#
+# Connect a self-hosted runner to a private repository only. Never add
+# pull_request or pull_request_target here: on a public repository that would run
+# a stranger's code on a machine inside the home network.
+name: Build all platforms
+
+on:
+  workflow_dispatch:
+    inputs:
+      targets:
+        description: Packages to build after the web version
+        type: choice
+        default: all
+        options: [all, web, linux, windows, android]
+      runner:
+        description: Where to build. The self-hosted runner reuses its tools and caches.
+        type: choice
+        default: self-hosted
+        options: [self-hosted, github-hosted]
+  push:
+    branches: [master]
+    paths-ignore: ['**.md', 'DOCS/**', 'dist/**']
+
+permissions:
+  contents: read
+
+# Builds share one cache and one version counter, so they wait their turn.
+concurrency:
+  group: build-all-platforms
+  cancel-in-progress: false
+
+env:
+  SQUASH_OFFLINE: '1' # build_all.sh would otherwise publish the live site
+  TARGETS: ${{ inputs.targets || 'all' }}
+  PROJECT: ${{ github.event.repository.name }} # cache folder on the runner
+  # Public fingerprint of the organization's production certificate.
+  ANDROID_CERT_SHA256: 56c13674ef22df95deb1e5c468820e8cfa3ea2f522511749ab7b6e5bde3bd943
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build:
+    # The self-hosted runner serves a private repository only.
+    if: ${{ github.event.repository.private || inputs.runner == 'github-hosted' }}
+    runs-on: ${{ inputs.runner == 'github-hosted' && 'ubuntu-24.04' || fromJSON('["self-hosted","linux","x64"]') }}
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 20 # the changelog lists recent commits
+          filter: blob:none
+          # Earlier releases in dist/ are large and not needed to build.
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/dist/*
+
+      - name: Install the Tauri 2 environment
+        if: runner.environment == 'github-hosted'
+        # This machine is used once, so it needs no room for a growing cache.
+        run: sudo ANDROID_LICENSES="$ANDROID_HOME/licenses" TAURI2_MIN_DISK_GB=14 scripts/ci/tauri2-runner-setup.sh
+
+      - name: Load the shared Tauri 2 environment
+        run: |
+          job=/opt/tauri2/bin/tauri2-job
+          [[ -x $job ]] || { echo '::error::Run scripts/ci/tauri2-runner-setup.sh on this runner first.'; exit 1; }
+          "$job" "$PROJECT"
+
+      - name: Install JavaScript packages
+        run: bun install --frozen-lockfile
+
+      - name: Build web
+        id: web
+        run: |
+          # Continue from the last stamp issued here, because CI does not commit it.
+          state=$TAURI2_CACHE/state/$PROJECT.version
+          newest=$(cat version.txt)
+          if [[ -s $state ]]; then newest=$(printf '%s\n' "$newest" "$(cat "$state")" | sort -V | tail -1); fi
+          if [[ ${newest%%.*} == "$(cut -d. -f1 version.txt)" ]]; then export SQUASH_VERSION_FLOOR=$newest; fi
+          ./build_all.sh web
+          cp version.txt "$state"
+          v=$(cat version.txt)
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          # The Windows Store workflow can package this exact stamped build.
+          tar -czf "$RUNNER_TEMP/stamped-web.tar.gz" version.txt package.json public/deployment.json "dist/v$v/squash-arcade-v$v-web"
+
+      - name: Build Linux
+        if: ${{ !cancelled() && steps.web.outcome == 'success' && contains(fromJSON('["all","linux"]'), env.TARGETS) }}
+        run: scripts/native.sh linux
+
+      - name: Build Windows
+        if: ${{ !cancelled() && steps.web.outcome == 'success' && contains(fromJSON('["all","windows"]'), env.TARGETS) }}
+        run: scripts/native.sh windows
+
+      - name: Build Android
+        if: ${{ !cancelled() && steps.web.outcome == 'success' && contains(fromJSON('["all","android"]'), env.TARGETS) }}
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [[ -n $KEYSTORE_BASE64 && -n $KEYSTORE_PASSWORD && -n $KEY_ALIAS && -n $KEY_PASSWORD ]]; then
+            export ANDROID_SIGNING_DIR=$RUNNER_TEMP/android-signing
+            trap 'rm -rf "$ANDROID_SIGNING_DIR"' EXIT
+            (
+              umask 077
+              mkdir -p "$ANDROID_SIGNING_DIR"
+              base64 -d <<< "$KEYSTORE_BASE64" > "$ANDROID_SIGNING_DIR/production.keystore"
+              printf 'keyAlias=%s\nstorePassword=%s\nkeyPassword=%s\n' "$KEY_ALIAS" "$KEYSTORE_PASSWORD" "$KEY_PASSWORD" > "$ANDROID_SIGNING_DIR/keystore.properties"
+            )
+          else
+            echo '::warning::Android signing secrets are not set. Building unsigned packages for testing only.'
+            export ANDROID_UNSIGNED=1
+          fi
+          unset KEYSTORE_BASE64 KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD
+          scripts/native.sh android
+          if [[ ${ANDROID_UNSIGNED:-0} != 1 ]]; then
+            signer=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
+            "$signer" verify --print-certs dist/v*/*-android.apk | grep -qi "SHA-256 digest: $ANDROID_CERT_SHA256" ||
+              { echo '::error::The APK is not signed with the organization production key.'; exit 1; }
+          fi
+
+      - name: Remove signing files
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/android-signing"
+
+      - name: List files and checksums
+        if: ${{ !cancelled() && steps.web.outcome == 'success' }}
+        run: |
+          v=v${{ steps.web.outputs.version }}
+          cd "dist/$v"
+          find . -maxdepth 1 -type f ! -name '*.part-*' ! -name '*.join.sh' ! -name '*.AppImage.sha256' -printf '%f\n' | sort | xargs -d '\n' sha256sum > "$RUNNER_TEMP/sums"
+          mv "$RUNNER_TEMP/sums" "squash-arcade-$v-SHA256SUMS"
+          {
+            echo "### Squash Arcade $v"
+            echo '| File | MB |'
+            echo '|---|---|'
+            find . -maxdepth 1 -type f ! -name '*.part-*' ! -name '*.join.sh' ! -name '*.AppImage.sha256' -printf '%f %s\n' | sort | awk '{ printf "| %s | %.1f |\n", $1, $2 / 1e6 }'
+            echo
+            echo "Peak memory in use: $(sort -n "$RUNNER_TEMP/memory" | tail -1 | awk '{ printf "%.1f", $1 / 1048576 }') GB, $CARGO_BUILD_JOBS compiler jobs."
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() && steps.web.outcome == 'success' }}
+        with:
+          name: squash-arcade-v${{ steps.web.outputs.version }}
+          # The AppImage parts exist only to keep Git blobs small.
+          path: |
+            dist/v${{ steps.web.outputs.version }}/squash-arcade-*
+            !dist/v*/squash-arcade-*-web/**
+            !dist/v*/*.part-*
+            !dist/v*/*.join.sh
+            !dist/v*/*.AppImage.sha256
+          compression-level: 0
+          retention-days: 14
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() && steps.web.outcome == 'success' }}
+        with:
+          name: stamped-web
+          path: ${{ runner.temp }}/stamped-web.tar.gz
+          compression-level: 0
+          retention-days: 14
+
+      - name: Trim the shared caches
+        if: always()
+        run: if [[ -n ${TAURI2_CACHE:-} ]]; then /opt/tauri2/bin/tauri2-cache-prune "$PROJECT"; fi

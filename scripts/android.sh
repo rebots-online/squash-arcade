@@ -54,18 +54,26 @@ rustup target add aarch64-linux-android
 tauri_cli android build --target aarch64 --apk --aab --ci --config "$config"
 
 tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -1)
+# ANDROID_UNSIGNED=1 packages without the production key and says so in the name.
+suffix=android
+if [[ ${ANDROID_UNSIGNED:-0} == 1 ]]; then suffix=android-unsigned; fi
 signing="${ANDROID_SIGNING_DIR:-${ADMIN_MANUAL_HOME:-$HOME/Admin-Manual}/CREDENTIALS/PlayStore}"
 if [[ -z ${ANDROID_SIGNING_DIR:-} && -z ${ADMIN_MANUAL_HOME:-} && ! -d $signing && -d /workspace/Admin-Manual/CREDENTIALS/PlayStore ]]; then
   signing=/workspace/Admin-Manual/CREDENTIALS/PlayStore
 fi
-apk="$out/$name-android.apk"
-aab="$out/$name-android.aab"
+apk="$out/$name-$suffix.apk"
+aab="$out/$name-$suffix.aab"
 symbols="$out/$name-android-native-debug-symbols.zip"
 shopt -s nullglob
 apks=("$app"/build/outputs/apk/universal/release/*release-unsigned.apk)
 bundles=("$app"/build/outputs/bundle/universalRelease/*release.aab)
 [[ ${#apks[@]} == 1 && ${#bundles[@]} == 1 ]]
-node scripts/android-sign.mjs "$signing" "$tools" "${apks[0]}" "${bundles[0]}" "$apk" "$aab"
+if [[ $suffix == android ]]; then
+  node scripts/android-sign.mjs "$signing" "$tools" "${apks[0]}" "${bundles[0]}" "$apk" "$aab"
+else
+  cp "${apks[0]}" "$apk"
+  cp "${bundles[0]}" "$aab"
+fi
 unzip -tq "$aab"
 (cd "$app/src/main/jniLibs" && zip -q "$symbols" arm64-v8a/libsquash_arcade_lib.so)
 unzip -tq "$symbols"

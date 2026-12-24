@@ -1,0 +1,185 @@
+# Copyright (C)2026 Robin L. M. Cheung, MBA. All rights reserved.
+# msi and msix for the Microsoft Store, on a GitHub-hosted Windows runner.
+# Design: DOCS/ARCHITECTURE.md, SQUASH-CI-001.
+#
+# Repository variables, from Partner Center > Product identity:
+#   STORE_IDENTITY (Package/Identity/Name), STORE_PUBLISHER (CN=...),
+#   STORE_DISPLAY_NAME (Publisher display name)
+# Optional repository secrets, to sign the msi and an msix used outside the Store:
+#   WINDOWS_CERTIFICATE_BASE64 (pfx), WINDOWS_CERTIFICATE_PASSWORD
+name: Microsoft Store packages
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_run:
+        description: Run ID of "Build all platforms" to package (empty builds this commit)
+        type: string
+      rehearsal:
+        description: Test the packaging with a fake identity (not for release)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  SQUASH_OFFLINE: '1' # build_all.sh would otherwise publish the live site
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  ready:
+    runs-on: ubuntu-latest
+    outputs:
+      go: ${{ steps.check.outputs.go }}
+    steps:
+      - id: check
+        env:
+          IDENTITY: ${{ vars.STORE_IDENTITY }}
+          PUBLISHER: ${{ vars.STORE_PUBLISHER }}
+          DISPLAY: ${{ vars.STORE_DISPLAY_NAME }}
+          REHEARSAL: ${{ inputs.rehearsal }}
+        run: |
+          if [[ -n $IDENTITY && -n $PUBLISHER && -n $DISPLAY ]] || [[ $REHEARSAL == true ]]; then
+            echo go=true >> "$GITHUB_OUTPUT"
+          else
+            echo go=false >> "$GITHUB_OUTPUT"
+            echo '::notice::Waiting for the Microsoft Store registration. Nothing was built.'
+            {
+              echo '### Waiting for the Microsoft Store registration'
+              echo 'Nothing was built. Set the repository variables `STORE_IDENTITY`, `STORE_PUBLISHER` and `STORE_DISPLAY_NAME` from Partner Center, then run this again.'
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  web:
+    needs: ready
+    if: ${{ needs.ready.outputs.go == 'true' && inputs.build_run == '' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 20
+          filter: blob:none
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/dist/*
+      - name: Build web
+        run: |
+          npm install --no-audit --no-fund --no-package-lock --global bun@1.4.5
+          bun install --frozen-lockfile
+          ./build_all.sh web
+          v=$(cat version.txt)
+          tar -czf "$RUNNER_TEMP/stamped-web.tar.gz" version.txt package.json public/deployment.json "dist/v$v/squash-arcade-v$v-web"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: stamped-web
+          path: ${{ runner.temp }}/stamped-web.tar.gz
+          compression-level: 0
+          retention-days: 14
+
+  package:
+    needs: [ready, web]
+    if: ${{ !cancelled() && needs.ready.outputs.go == 'true' && needs.web.result != 'failure' }}
+    runs-on: windows-latest
+    timeout-minutes: 90
+    env:
+      STORE_IDENTITY: ${{ inputs.rehearsal && 'Rehearsal.SquashArcade' || vars.STORE_IDENTITY }}
+      STORE_PUBLISHER: ${{ inputs.rehearsal && 'CN=Rehearsal Not For Release' || vars.STORE_PUBLISHER }}
+      STORE_DISPLAY_NAME: ${{ inputs.rehearsal && 'Rehearsal' || vars.STORE_DISPLAY_NAME }}
+      # A short path outside the checkout, restored between runs.
+      CARGO_TARGET_DIR: D:\target
+    steps:
+      # The build scripts edit files with LF endings.
+      - run: git config --global core.autocrlf false
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          filter: blob:none
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/dist/*
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: stamped-web
+          path: ${{ runner.temp }}
+          run-id: ${{ inputs.build_run || github.run_id }}
+          github-token: ${{ github.token }}
+
+      - name: Restore the stamped web build
+        id: stamp
+        run: |
+          archive=$(cygpath -u "$RUNNER_TEMP")/stamped-web.tar.gz
+          commit=$(tar -xzOf "$archive" public/deployment.json | node -p 'JSON.parse(require("fs").readFileSync(0)).sourceCommit')
+          [[ $commit =~ ^[a-f0-9]{40}$ ]]
+          if [[ $commit != "$(git rev-parse HEAD)" ]]; then
+            echo "::error::That build came from $commit. Start this workflow from the same commit."
+            exit 1
+          fi
+          tar -xzf "$archive"
+          echo "version=$(cat version.txt)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/AppData/Local/tauri
+            D:\target
+          key: tauri2-windows-${{ hashFiles('src-tauri/Cargo.lock') }}
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.24.0
+
+      - name: Build msi and msix
+        run: |
+          rustup toolchain install 1.94.1 --profile minimal --no-self-update
+          export RUSTUP_TOOLCHAIN=1.94.1
+          scripts/native.sh windows
+
+      - name: Sign
+        env:
+          CERTIFICATE: ${{ secrets.WINDOWS_CERTIFICATE_BASE64 }}
+          CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_CERTIFICATE_PASSWORD }}
+          VERSION: ${{ steps.stamp.outputs.version }}
+          REHEARSAL: ${{ inputs.rehearsal }}
+        shell: pwsh
+        run: |
+          if (-not $env:CERTIFICATE -or $env:REHEARSAL -eq 'true') {
+            '::notice::No certificate used. Microsoft signs the msix on submission to the Store. The msi is unsigned.'
+            exit 0
+          }
+          $pfx = Join-Path $env:RUNNER_TEMP 'signing.pfx'
+          try {
+            [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:CERTIFICATE))
+            $password = ConvertTo-SecureString $env:CERTIFICATE_PASSWORD -AsPlainText -Force
+            $cert = Import-PfxCertificate -FilePath $pfx -CertStoreLocation Cert:\CurrentUser\My -Password $password
+            $tool = Get-ChildItem 'C:\Program Files (x86)\Windows Kits\10\bin\10.*\x64\signtool.exe' | Sort-Object FullName | Select-Object -Last 1
+            foreach ($type in 'msi', 'msix') {
+              $file = "dist\v$env:VERSION\squash-arcade-v$env:VERSION-windows.$type"
+              & $tool sign /sha1 $cert.Thumbprint /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 $file
+              if ($LASTEXITCODE) { exit $LASTEXITCODE }
+            }
+          } finally {
+            Remove-Item $pfx -ErrorAction SilentlyContinue
+          }
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ inputs.rehearsal && 'REHEARSAL-' || '' }}squash-arcade-v${{ steps.stamp.outputs.version }}-store
+          path: |
+            dist/v*/*-windows.msi
+            dist/v*/*-windows.msix
+          compression-level: 0
+          retention-days: 14
+          if-no-files-found: error
