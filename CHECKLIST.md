@@ -23,7 +23,7 @@ Current operator override: no automated tests for follow-up work. TASK-40–45 t
 
 ## TASK-71 — Players circle around each other; ready position further back
 
-- **Status**: [ ]
+- **Status**: [X] (2026-12-23, six matches not used for tuning, seeds 11, 222, 3333, 44444, 555, 6060: no pass under 0.35 m, closest 0.38 m, before 135 and 0.04 m; 5.2 shots per rally, before 5.7; red 49%; "Stroke" 20 and double bounce 45 in 269 points, before 21 and 25 in 265; back in 0.78 s. Ready position unchanged, see architecture.)
 - **Dependencies**: architecture e9da627. Independent of TASK-70.
 - **Requirements**: SQUASH-FOOTWORK-001, "Circling" and "Ready position". Movement physics change directed by the operator.
 - **Files**: src/squash/PlayerMovement.js; src/squash/TuningConfig.js and src/squash/TuningPanel.js (values and sliders). Read-only: everything else.
@@ -32,7 +32,7 @@ Current operator override: no automated tests for follow-up work. TASK-40–45 t
 
 ## TASK-70 — One coached step sequence for approach, stroke and recovery
 
-- **Status**: [ ]
+- **Status**: [X] with one line not met (2026-12-24, `steps` and `stats`): same foot twice 2.2%, before 10.9% counted the same way; long approaches 3 steps median, 4 at the 90th percentile; opposite foot last 140 of 140; off the floor outside its own step at most 0.10 s, before up to 1.68 s; position trace unchanged. Not met: recoveries over 2.6 m take 4 and 5 steps, limit 3 and 4, closing step included. Floor sliding rose about 20%, mostly the back toe in the step into contact.
 - **Dependencies**: architecture e9da627.
 - **Requirements**: SQUASH-FOOTWORK-001, "One step sequence".
 - **Files**: src/athletes.js (`footwork` and what it needs); src/squash/StrokeMotion.js (`strideThrough`, the hand-over of the feet, and a stroke-start time if needed). Read-only: PlayerMovement, BallPhysics, ShotController, RacketGrip, lifelike_body.
