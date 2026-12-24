@@ -15,7 +15,9 @@ set -euo pipefail
 
 ROOT=${TAURI2_ROOT:-/opt/tauri2}
 RUNNER_USER=${RUNNER_USER:-runner}
-CACHE_LIMIT_GB=${TAURI2_CACHE_LIMIT_GB:-14}
+# Keep the limit chosen earlier unless a new one is given.
+CACHE_LIMIT_GB=${TAURI2_CACHE_LIMIT_GB:-$(sed -n 's/^TAURI2_CACHE_LIMIT_GB=//p' "$ROOT/env.sh" 2>/dev/null || true)}
+CACHE_LIMIT_GB=${CACHE_LIMIT_GB:-14}
 MIN_DISK_GB=${TAURI2_MIN_DISK_GB:-$((CACHE_LIMIT_GB + 16))}
 MIN_MEMORY_GB=${TAURI2_MIN_MEMORY_GB:-6}
 
@@ -154,6 +156,12 @@ for package in "${SDK_PACKAGES[@]}"; do
   [[ -s $sdk/${package//;//}/source.properties ]] || { echo "Missing Android package $package" >&2; exit 1; }
 done
 chmod -R a+rX "$tools"
+
+# Any app's workflow starts and ends its job with these.
+here=$(dirname "$(readlink -f "$0")")
+install -d "$ROOT/bin"
+install -m 755 "$here/tauri2-job.sh" "$ROOT/bin/tauri2-job"
+install -m 755 "$here/tauri2-cache-prune.sh" "$ROOT/bin/tauri2-cache-prune"
 
 install -d -o "$RUNNER_USER" -g "$RUNNER_USER" -m 755 "$cache" \
   "$cache"/{cargo,target,npm,bun,gradle,xdg,android,android/.android,state}

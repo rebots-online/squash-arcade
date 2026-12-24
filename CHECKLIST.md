@@ -44,8 +44,8 @@ Current operator override: no automated tests for follow-up work. TASK-40–45 t
 - **Status**: [/] (clean Ubuntu 24.04 setup 107 s, 3.7 GB; caches 7.7 GB after one full build; peak memory 4.1 GB with 4 jobs. With caches kept, a second full build took 803 s instead of 1964 s. Second setup run, cache-limit removal and timing on the new runner pending). Evidence: DOCS/VERIFICATION/ci-workflows-20261224.md.
 - **Dependencies**: none.
 - **Architecture**: SQUASH-CI-001.
-- **Files**: scripts/ci/tauri2-runner-setup.sh (new); scripts/ci/tauri2-cache-prune.sh (new).
-- **Do**: Install pinned tools once in /opt/tauri2, keep cargo, target, npm, bun, Gradle and Tauri caches between runs, and limit their size. Work on any fresh Ubuntu 24.04 x86_64 machine: check free disk and memory before installing, choose the job count from the machine, and set every Android path variable so an SDK already on the machine cannot conflict.
+- **Files**: scripts/ci/tauri2-runner-setup.sh (new); scripts/ci/tauri2-cache-prune.sh (new); scripts/ci/tauri2-job.sh (new).
+- **Do**: Install pinned tools once in /opt/tauri2, keep cargo, target, npm, bun, Gradle and Tauri caches between runs, and limit their size. Work on any fresh Ubuntu 24.04 x86_64 machine: check free disk and memory before installing, choose the job count from the machine, and set every Android path variable so an SDK already on the machine cannot conflict. Serve any Tauri 2 app: install the job and prune scripts in /opt/tauri2/bin, give each app its own target folder, and never prune an app that is building.
 - **Accept**: A second setup run downloads nothing. Cold and warm builds on the new runner are timed, with peak disk and memory recorded.
 
 

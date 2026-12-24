@@ -69,21 +69,9 @@ jobs:
 
       - name: Load the shared Tauri 2 environment
         run: |
-          file=/opt/tauri2/env.sh
-          [[ -s $file ]] || { echo '::error::Run scripts/ci/tauri2-runner-setup.sh on this runner first.'; exit 1; }
-          grep -v '^TAURI2_PATH=' "$file" >> "$GITHUB_ENV"
-          sed -n 's/^TAURI2_PATH=//p' "$file" | tr ':' '\n' >> "$GITHUB_PATH"
-          . "$file"
-          # One compiler job per 2 GB of memory, up to the number of cores.
-          jobs=$(($(awk '$1 == "MemTotal:" { print $2 }' /proc/meminfo) / 2000000))
-          ((jobs <= $(nproc))) || jobs=$(nproc)
-          ((jobs >= 1)) || jobs=1
-          {
-            echo "CARGO_TARGET_DIR=$TAURI2_CACHE/target/$PROJECT"
-            echo "CARGO_BUILD_JOBS=$jobs"
-          } >> "$GITHUB_ENV"
-          # Record memory in use every 2 seconds. The runner stops this with the job.
-          nohup bash -c 'while sleep 2; do awk "/^MemTotal:/ { t = \$2 } /^MemAvailable:/ { print t - \$2 }" /proc/meminfo; done' > "$RUNNER_TEMP/memory" 2>/dev/null &
+          job=/opt/tauri2/bin/tauri2-job
+          [[ -x $job ]] || { echo '::error::Run scripts/ci/tauri2-runner-setup.sh on this runner first.'; exit 1; }
+          "$job" "$PROJECT"
 
       - name: Install JavaScript packages
         run: bun install --frozen-lockfile
@@ -185,4 +173,4 @@ jobs:
 
       - name: Trim the shared caches
         if: always()
-        run: if [[ -n ${TAURI2_CACHE:-} ]]; then scripts/ci/tauri2-cache-prune.sh "$PROJECT"; fi
+        run: if [[ -n ${TAURI2_CACHE:-} ]]; then /opt/tauri2/bin/tauri2-cache-prune "$PROJECT"; fi
