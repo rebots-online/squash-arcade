@@ -23,7 +23,7 @@ Current operator override: no automated tests for follow-up work. TASK-40–45 t
 
 ## TASK-74 — msi and msix on a GitHub Windows runner
 
-- **Status**: [/]
+- **Status**: [X] (run 51488418898 made both files with a rehearsal identity; the waiting notice was tested locally only; signing and Store upload untested).
 - **Dependencies**: none (uses the existing Windows branch of scripts/native.sh).
 - **Architecture**: SQUASH-CI-001.
 - **Files**: .github/workflows/windows-store.yml (new); scripts/native.sh; scripts/store-package.mjs.
@@ -32,7 +32,7 @@ Current operator override: no automated tests for follow-up work. TASK-40–45 t
 
 ## TASK-73 — Self-hosted workflow for web, Linux, Windows and Android
 
-- **Status**: [/]
+- **Status**: [/] (run 51488419063 made every file on a clean GitHub machine, Android unsigned; the self-hosted run is pending).
 - **Dependencies**: none (falls back with a clear message when /opt/tauri2/env.sh is absent).
 - **Architecture**: SQUASH-CI-001.
 - **Files**: .github/workflows/build.yml (new); scripts/android.sh; scripts/android-verify.sh; bun.lock; README.md.
@@ -41,7 +41,7 @@ Current operator override: no automated tests for follow-up work. TASK-40–45 t
 
 ## TASK-72 — Shared Tauri 2 build environment for a self-hosted runner
 
-- **Status**: [/]
+- **Status**: [/] (clean Ubuntu 24.04 setup 107 s, 3.7 GB; caches 7.7 GB after one full build; peak memory 4.1 GB with 4 jobs. Second-run, warm-build and cache-limit removal checks need the new runner).
 - **Dependencies**: none.
 - **Architecture**: SQUASH-CI-001.
 - **Files**: scripts/ci/tauri2-runner-setup.sh (new); scripts/ci/tauri2-cache-prune.sh (new).
