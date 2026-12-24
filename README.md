@@ -27,6 +27,10 @@ Extract the web ZIP from the version directory under dist. In the extracted fold
 
 Use Node 24 and npm. Run `npm install`, then `npm run dev`. Check with `npm run lint` and `node --test tests/*.test.mjs`. Run `./build_all.sh web` for the stamped web folder and ZIP. Run `./build_all.sh` for native targets with Tauri 2, Rust, platform toolchains and signing configuration available. Verify individual outputs before distributing them. Both commands publish the stamped web folder to https://squash.robin.mba/ and verify the homepage and deployment metadata before native packaging. Install the Surge CLI on PATH and curl. See [hosting credentials](DOCS/HOSTING-CREDENTIALS.md) for account configuration. Use `npm run deploy` to retry the same release without stamping again. Use `SQUASH_OFFLINE=1 ./build_all.sh web` for local-only packaging. Preflight and resume do not publish.
 
+## Builds on GitHub Actions
+
+"Build all platforms" builds the web zip, AppImage, deb, rpm, Windows exe and installer, and ARM64 Android packages. It never publishes the site. Download the results from the run page. Prepare a self-hosted Ubuntu 24.04 runner once with `scripts/ci/tauri2-runner-setup.sh`; later builds reuse its tools and caches. "Microsoft Store packages" builds the msi and msix by hand once the Store identity is set. See SQUASH-CI-001 in [the architecture](DOCS/ARCHITECTURE.md).
+
 ## Build and recover a release
 
 Use `./build_all.sh` from the repository root. It stamps the version once, builds the web app first, then invokes the native stages. Use `./build_all.sh all --check` to check the toolchains without starting a new release. These checks establish tool availability only. A successful package build also depends on the platform SDKs, local signing configuration and dependencies.
