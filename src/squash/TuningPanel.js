@@ -52,6 +52,7 @@ const SLIDER_SCHEMA = {
       { key: 'playerAccelerationMps2', label: 'Lunge Acceleration (m/s²)', min: 10.0, max: 30.0, step: 0.5 },
       { key: 'tRecoverySpeedScale', label: 'Auto-T Recovery Pace', min: 0.50, max: 1.15, step: 0.02 },
       { key: 'recoveryPushOff', label: 'Post-Contact Push-Off (×)', min: 1.0, max: 2.2, step: 0.1 },
+      { key: 'passingClearanceM', label: 'Circling Room When Passing (m)', min: 0.45, max: 1.2, step: 0.05 },
       { key: 'tTargetZ', label: 'T-Recovery Target Z (m)', min: 0.35, max: 1.65, step: 0.05 },
       { key: 'aiAnticipationStrength', label: 'AI Anticipation Strength', min: 0.0, max: 1.0, step: 0.05 },
       { key: 'aiReactionDelayMs', label: 'AI Disguise Split-Step Lag (ms)', min: 60, max: 380, step: 10 },
