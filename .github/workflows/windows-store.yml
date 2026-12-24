@@ -145,8 +145,6 @@ jobs:
 
       - name: Build msi and msix
         run: |
-          kit=$(ls -d '/c/Program Files (x86)/Windows Kits/10/bin/10.'*/x64 | sort -V | tail -1)
-          export PATH="$PATH:$kit"
           rustup toolchain install 1.94.1 --profile minimal --no-self-update
           export RUSTUP_TOOLCHAIN=1.94.1
           scripts/native.sh windows

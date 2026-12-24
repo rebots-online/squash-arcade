@@ -513,6 +513,8 @@ The stadium generator currently draws two unauthorized pharmaceutical-style hexa
 
 This follows CC11 point 4 (one shared, persistent toolchain) rather than a CC5 image: CT 112 has no container engine, and the CC5 images are published on a registry this work must not contact. The setup script is the single source of versions, so a later image can run the same file.
 
+**Any fresh machine.** Robin chose on 2026-12-24 to make a new, independent runner, so CT 112 is not used. The setup script assumes no particular host, address, core count or size. It stops before installing when disk or memory is short, and the workflow derives the compiler job count from the machine.
+
 **Two routes, one recipe (CC3).** `build.yml` uses the self-hosted runner by default. A manual run can choose a GitHub-hosted Ubuntu 24.04 machine instead, which runs the same setup script first. That route starts cold every time and is the fallback when the home network is down.
 
 **One stamp.** One job runs web, Linux, Windows and Android in order from a single web build. The runner remembers the last stamp it issued for the repository and passes it as `SQUASH_VERSION_FLOOR`, so MINOR and the Android versionCode rise with every CI build although CI does not commit the stamp. A build made by hand elsewhere can still use the same MINOR; BUILD tells them apart.

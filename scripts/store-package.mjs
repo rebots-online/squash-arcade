@@ -10,7 +10,10 @@ if (!STORE_IDENTITY || !STORE_PUBLISHER || !STORE_DISPLAY_NAME) {
 const escape = value => value.replaceAll('&','&amp;').replaceAll('"','&quot;').replaceAll('<','&lt;');
 const [major, minor, build] = fs.readFileSync('version.txt','utf8').trim().split('.').map(Number);
 // Windows limits each part to 65535 and the Store reserves the fourth.
-const folder = fs.mkdtempSync('src-tauri/target/store-');
+const target = process.env.CARGO_TARGET_DIR || 'src-tauri/target';
+fs.mkdirSync(target, {recursive: true});
+fs.mkdirSync(path.dirname(output), {recursive: true});
+const folder = fs.mkdtempSync(path.join(target, 'store-'));
 fs.copyFileSync(binary, path.join(folder, 'squash-arcade.exe'));
 for (const icon of ['StoreLogo', 'Square44x44Logo', 'Square150x150Logo']) {
   fs.copyFileSync('src-tauri/icons/'+icon+'.png', path.join(folder, icon+'.png'));
@@ -33,4 +36,11 @@ fs.writeFileSync(path.join(folder, 'AppxManifest.xml'), `<?xml version="1.0" enc
  </Application></Applications>
  <Capabilities><rescap:Capability Name="runFullTrust"/><DeviceCapability Name="webcam"/></Capabilities>
 </Package>`);
-execFileSync('MakeAppx.exe', ['pack','/d', folder,'/p',output], {stdio:'inherit'});
+// The Windows SDK is not on PATH by default. Use its newest x64 MakeAppx.
+const kits = path.join(process.env['ProgramFiles(x86)'] || '', 'Windows Kits/10/bin');
+const sdk = !fs.existsSync(kits) ? undefined : fs.readdirSync(kits)
+  .filter(name => /^10\./.test(name) && fs.existsSync(path.join(kits, name, 'x64/makeappx.exe')))
+  .sort((a, b) => a.localeCompare(b, 'en', {numeric: true})).at(-1);
+const tool = process.env.MAKEAPPX || (sdk ? path.join(kits, sdk, 'x64/makeappx.exe') : 'MakeAppx.exe');
+execFileSync(tool, ['pack','/o','/d', folder,'/p',output], {stdio:'inherit'});
+fs.rmSync(folder, {recursive: true});

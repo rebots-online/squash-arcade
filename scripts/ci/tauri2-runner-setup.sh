@@ -8,11 +8,16 @@
 #
 # ANDROID_LICENSES is the "licenses" folder of an Android SDK whose terms you
 # have already accepted. Without it, the script asks you to accept them.
+#
+# Measured: 3.7 GB of tools, about 7 GB of build output for one app. With system
+# packages and the 14 GB cache limit, allow 30 GB; 60 GB or more is comfortable.
 set -euo pipefail
 
 ROOT=${TAURI2_ROOT:-/opt/tauri2}
 RUNNER_USER=${RUNNER_USER:-runner}
 CACHE_LIMIT_GB=${TAURI2_CACHE_LIMIT_GB:-14}
+MIN_DISK_GB=${TAURI2_MIN_DISK_GB:-$((CACHE_LIMIT_GB + 16))}
+MIN_MEMORY_GB=${TAURI2_MIN_MEMORY_GB:-6}
 
 RUST=1.94.1
 RUSTUP=1.29.0
@@ -39,6 +44,22 @@ APT_PACKAGES=(
 [[ $EUID == 0 ]] || { echo 'Run as root.' >&2; exit 1; }
 [[ $(uname -m) == x86_64 ]] || { echo 'Only x86_64 is supported.' >&2; exit 1; }
 id "$RUNNER_USER" >/dev/null || { echo "Create the $RUNNER_USER user first." >&2; exit 1; }
+
+# Check before changing anything. Space this environment already uses counts.
+parent=$ROOT
+while [[ ! -d $parent ]]; do parent=$(dirname "$parent"); done
+used_gb=0
+if [[ -d $ROOT ]]; then used_gb=$(($(du -sk "$ROOT" | cut -f1) / 1048576)); fi
+free_gb=$(($(df -Pk "$parent" | awk 'NR == 2 { print $4 }') / 1048576))
+memory_gb=$(($(awk '$1 == "MemAvailable:" { print $2 }' /proc/meminfo) / 1048576))
+if ((free_gb + used_gb < MIN_DISK_GB)); then
+  echo "Not enough disk: $free_gb GB free at $parent, $((MIN_DISK_GB - used_gb)) GB needed. Nothing was installed." >&2
+  exit 1
+fi
+if ((memory_gb < MIN_MEMORY_GB)); then
+  echo "Not enough memory: $memory_gb GB available, $MIN_MEMORY_GB GB needed. Nothing was installed." >&2
+  exit 1
+fi
 
 tools=$ROOT/toolchain
 cache=$ROOT/cache
@@ -135,7 +156,7 @@ done
 chmod -R a+rX "$tools"
 
 install -d -o "$RUNNER_USER" -g "$RUNNER_USER" -m 755 "$cache" \
-  "$cache"/{cargo,target,npm,bun,gradle,xdg,android,state}
+  "$cache"/{cargo,target,npm,bun,gradle,xdg,android,android/.android,state}
 # A lingering daemon would hold memory between jobs on a small machine.
 cat > "$cache/gradle/gradle.properties" <<'GRADLE'
 org.gradle.daemon=false
@@ -144,6 +165,8 @@ kotlin.compiler.execution.strategy=in-process
 GRADLE
 chown "$RUNNER_USER:$RUNNER_USER" "$cache/gradle/gradle.properties"
 
+# Android's tools stop when two of these variables name different folders, so set
+# them all: a machine may already export its own SDK.
 # KEY=value lines: usable with "set -a; . env.sh" and appendable to GITHUB_ENV.
 cat > "$ROOT/env.sh.new" <<ENV
 TAURI2_ROOT=$ROOT
@@ -156,8 +179,15 @@ RUSTUP_AUTO_INSTALL=0
 CARGO_HOME=$cache/cargo
 JAVA_HOME=$JAVA_HOME
 ANDROID_HOME=$sdk
-ANDROID_USER_HOME=$cache/android
+ANDROID_SDK_ROOT=$sdk
+ANDROID_USER_HOME=$cache/android/.android
+ANDROID_PREFS_ROOT=$cache/android
+ANDROID_SDK_HOME=$cache/android
 NDK_HOME=$sdk/ndk/$NDK
+ANDROID_NDK=$sdk/ndk/$NDK
+ANDROID_NDK_HOME=$sdk/ndk/$NDK
+ANDROID_NDK_ROOT=$sdk/ndk/$NDK
+ANDROID_NDK_LATEST_HOME=$sdk/ndk/$NDK
 GRADLE_USER_HOME=$cache/gradle
 npm_config_cache=$cache/npm
 BUN_INSTALL_CACHE_DIR=$cache/bun

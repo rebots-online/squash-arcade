@@ -27,7 +27,7 @@ Current operator override: no automated tests for follow-up work. TASK-40–45 t
 - **Dependencies**: none (uses the existing Windows branch of scripts/native.sh).
 - **Architecture**: SQUASH-CI-001.
 - **Files**: .github/workflows/windows-store.yml (new); scripts/native.sh; scripts/store-package.mjs.
-- **Do**: Manual start only. Report "waiting" and build nothing while the Store identity is missing. Offer a rehearsal with an obviously fake identity. Fit msi and msix versions within Windows' 65535 limit. Sign only when a certificate is present.
+- **Do**: Manual start only. Report "waiting" and build nothing while the Store identity is missing. Offer a rehearsal with an obviously fake identity. Fit msi and msix versions within Windows' 65535 limit. Sign only when a certificate is present. Use CARGO_TARGET_DIR for the msix folder, create it when absent, and find MakeAppx in the Windows SDK.
 - **Accept**: A real windows-latest run produces an msi and an msix; a run without identity ends with a clear waiting notice.
 
 ## TASK-73 — Self-hosted workflow for web, Linux, Windows and Android
@@ -37,7 +37,7 @@ Current operator override: no automated tests for follow-up work. TASK-40–45 t
 - **Architecture**: SQUASH-CI-001.
 - **Files**: .github/workflows/build.yml (new); scripts/android.sh; scripts/android-verify.sh; bun.lock; README.md.
 - **Do**: Call the existing build scripts with SQUASH_OFFLINE=1 and one stamp. No pull request triggers, read-only token, actions pinned by commit. Add an explicit unsigned Android mode. Refresh bun.lock, which still lists the removed @google/genai.
-- **Accept**: A real run on CT 112 uploads web zip, AppImage, deb, rpm, exe, setup exe, apk, aab, debug symbols and SHA256SUMS with one version.
+- **Accept**: A real run on the new runner uploads web zip, AppImage, deb, rpm, exe, setup exe, apk, aab, debug symbols and SHA256SUMS with one version.
 
 ## TASK-72 — Shared Tauri 2 build environment for a self-hosted runner
 
@@ -45,8 +45,8 @@ Current operator override: no automated tests for follow-up work. TASK-40–45 t
 - **Dependencies**: none.
 - **Architecture**: SQUASH-CI-001.
 - **Files**: scripts/ci/tauri2-runner-setup.sh (new); scripts/ci/tauri2-cache-prune.sh (new).
-- **Do**: Install pinned tools once in /opt/tauri2, keep cargo, target, npm, bun, Gradle and Tauri caches between runs, and limit their size.
-- **Accept**: A second setup run downloads nothing. Cold and warm builds on CT 112 are timed, with peak disk and memory recorded.
+- **Do**: Install pinned tools once in /opt/tauri2, keep cargo, target, npm, bun, Gradle and Tauri caches between runs, and limit their size. Work on any fresh Ubuntu 24.04 x86_64 machine: check free disk and memory before installing, choose the job count from the machine, and set every Android path variable so an SDK already on the machine cannot conflict.
+- **Accept**: A second setup run downloads nothing. Cold and warm builds on the new runner are timed, with peak disk and memory recorded.
 
 
 ## TASK-63 — Red owns shot chips; stadium uses Robin's supplied Roche logo

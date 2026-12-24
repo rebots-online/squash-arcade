@@ -1,5 +1,5 @@
 # Copyright (C)2026 Robin L. M. Cheung, MBA. All rights reserved.
-# Every Linux-built artifact, on the self-hosted runner (pve187 CT 112), or on a
+# Every Linux-built artifact, on a self-hosted runner, or on a
 # GitHub-hosted machine that installs the same environment first.
 # Design: DOCS/ARCHITECTURE.md, SQUASH-CI-001.
 #
@@ -62,7 +62,8 @@ jobs:
 
       - name: Install the Tauri 2 environment
         if: runner.environment == 'github-hosted'
-        run: sudo ANDROID_LICENSES="$ANDROID_HOME/licenses" scripts/ci/tauri2-runner-setup.sh
+        # This machine is used once, so it needs no room for a growing cache.
+        run: sudo ANDROID_LICENSES="$ANDROID_HOME/licenses" TAURI2_MIN_DISK_GB=14 scripts/ci/tauri2-runner-setup.sh
 
       - name: Load the shared Tauri 2 environment
         run: |
@@ -71,10 +72,16 @@ jobs:
           grep -v '^TAURI2_PATH=' "$file" >> "$GITHUB_ENV"
           sed -n 's/^TAURI2_PATH=//p' "$file" | tr ':' '\n' >> "$GITHUB_PATH"
           . "$file"
+          # One compiler job per 2 GB of memory, up to the number of cores.
+          jobs=$(($(awk '$1 == "MemTotal:" { print $2 }' /proc/meminfo) / 2000000))
+          ((jobs <= $(nproc))) || jobs=$(nproc)
+          ((jobs >= 1)) || jobs=1
           {
             echo "CARGO_TARGET_DIR=$TAURI2_CACHE/target/$PROJECT"
-            echo 'CARGO_BUILD_JOBS=4'
+            echo "CARGO_BUILD_JOBS=$jobs"
           } >> "$GITHUB_ENV"
+          # Record memory in use every 2 seconds. The runner stops this with the job.
+          nohup bash -c 'while sleep 2; do awk "/^MemTotal:/ { t = \$2 } /^MemAvailable:/ { print t - \$2 }" /proc/meminfo; done' > "$RUNNER_TEMP/memory" 2>/dev/null &
 
       - name: Install JavaScript packages
         run: bun install --frozen-lockfile
@@ -147,6 +154,8 @@ jobs:
             echo '| File | MB |'
             echo '|---|---|'
             find . -maxdepth 1 -type f ! -name '*.part-*' ! -name '*.join.sh' ! -name '*.AppImage.sha256' -printf '%f %s\n' | sort | awk '{ printf "| %s | %.1f |\n", $1, $2 / 1e6 }'
+            echo
+            echo "Peak memory in use: $(sort -n "$RUNNER_TEMP/memory" | tail -1 | awk '{ printf "%.1f", $1 / 1048576 }') GB, $CARGO_BUILD_JOBS compiler jobs."
           } | tee -a "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
