@@ -97,6 +97,9 @@ jobs:
       # A short path outside the checkout, restored between runs.
       CARGO_TARGET_DIR: D:\target
     steps:
+      # The build scripts edit files with LF endings.
+      - run: git config --global core.autocrlf false
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
