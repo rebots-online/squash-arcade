@@ -41,7 +41,7 @@ Current operator override: no automated tests for follow-up work. TASK-40–45 t
 
 ## TASK-72 — Shared Tauri 2 build environment for a self-hosted runner
 
-- **Status**: [/] (clean Ubuntu 24.04 setup 107 s, 3.7 GB; caches 7.7 GB after one full build; peak memory 4.1 GB with 4 jobs. Second-run, warm-build and cache-limit removal checks need the new runner).
+- **Status**: [/] (clean Ubuntu 24.04 setup 107 s, 3.7 GB; caches 7.7 GB after one full build; peak memory 4.1 GB with 4 jobs. With caches kept, a second full build took 803 s instead of 1964 s. Second setup run, cache-limit removal and timing on the new runner pending). Evidence: DOCS/VERIFICATION/ci-workflows-20261224.md.
 - **Dependencies**: none.
 - **Architecture**: SQUASH-CI-001.
 - **Files**: scripts/ci/tauri2-runner-setup.sh (new); scripts/ci/tauri2-cache-prune.sh (new).
