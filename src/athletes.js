@@ -254,15 +254,54 @@ function placeShoe(actor, leg) {
     Math.sin(leg.heading-yaw), Math.cos(leg.heading-yaw)), -.59, .59);
 }
 
+// Coached footwork: steps alternate, the fewest that each cover at most
+// MAX_STEP of body travel. gait.foot is the shoe that landed last (the leg's
+// sign, 0 after a split step) and outlives runs and strokes, so the order
+// never restarts on the same shoe. A shoe the body has outrun starts its step
+// early, while the other is still coming down: the flight phase of a run.
+const MAX_STEP = 1.55;
+// Targets are staged short of the ball, so a distance read off them must not
+// shorten the steps into a shuffle.
+const MIN_SPAN = 1.4;
+const SINK = .26;          // deepest the hips drop to keep a back toe planted
+const SPLIT_SEC = .14, SPLIT_LIFT = .04, SPLIT_DIP = .045;
+const OUTRUN = -.1;      // toe-off comes just short of the leg's full reach
+const LUNGE = .8;          // travel left to the step into contact
+
+// Plan the steps still to come over `distance` and lift one shoe, from where
+// it is drawn. The count only changes by two, so the shoe that finishes the
+// run stays the same. `wait` is the travel left to the other shoe's landing,
+// `lunge` marks the step into contact.
+function beginStep(rig, gait, sign, distance, receiving, wait=0) {
+  const rest = Math.max(0, distance-wait);
+  while (rest/gait.left > MAX_STEP) gait.left += 2;
+  while (gait.left > 2 && rest/(gait.left-2) <= MAX_STEP) gait.left -= 2;
+  let span = T.MathUtils.clamp(rest/gait.left, MIN_SPAN, MAX_STEP);
+  // Into contact the back shoe lands late, so the lunge leaves it in reach.
+  if (receiving && gait.left === 2) span = Math.max(span, rest-LUNGE);
+  const lunge = receiving && gait.left === 1 && !gait.closed;
+  // Going back, the body pivots before the first shoe leaves the floor.
+  const hold = lunge ? .12 : gait.distance === 0 && gait.fz > .5 ? .18 : 0;
+  gait.swing = sign;
+  gait.count++;
+  const leg = rig.legs.find(l => l.sign === sign);
+  if (leg.drawn) leg.anchor.copy(leg.drawn);
+  leg.takeoff.copy(leg.anchor);
+  leg.u = 0;
+  leg.from = gait.distance + (wait ? 0 : hold*span);
+  leg.to = gait.distance + wait + (lunge ? 1 : .94)*span;
+}
+
 // Advance by court displacement, not elapsed time. Targets can be reissued
-// every simulation tick as the ball rebounds, so keep the current step until
+// every simulation tick as the ball rebounds, so keep the current run until
 // a genuine cut or reversal. A stopped runner finishes just the airborne shoe.
-function footwork(actor, dt, run, load, ball) {
+function footwork(actor, dt, run, load, ball, other) {
   const {rig, pos, targetPos, strokeMotion:motion} = actor;
   const {clamp, smoothstep} = T.MathUtils;
   const gait = rig.gait ??= {
-    last:pos.clone(), yaw:actor.root.rotation.y,
-    index:-1, distance:0, path:0, side:0, struck:0, moving:false
+    last:pos.clone(), yaw:actor.root.rotation.y, moving:false, closed:false,
+    distance:0, left:0, swing:0, foot:0, count:0,
+    side:0, struck:0, split:SPLIT_SEC, otherSwinging:false, dip:0, sink:0
   };
   const dx = pos.x-gait.last.x, dz = pos.z-gait.last.z;
   const moved = Math.hypot(dx,dz);
@@ -274,41 +313,70 @@ function footwork(actor, dt, run, load, ball) {
   const remaining = Math.hypot(tx,tz);
   const receiving = ball?.inPlay && ball.lastHitter !== actor.role;
   const swinging = motion?.phase === 'swing';
+  // The stroke owns the shoes only until its lead step has landed.
+  const striding = swinging && !motion.feetDown;
   const speed = moved / Math.max(dt,.001);
   const teleport = moved > 1.1;
-  const moving = !teleport && !swinging && speed > .16;
+  // After contact both shoes stay planted until the body travels back.
+  const moving = !teleport && !striding && speed > .16 && (!swinging || vx*tx+vz*tz > 0);
   const cut = moving && gait.moving && (vx*gait.fx + vz*gait.fz) < -.4*moved;
-  if (teleport || swinging) {
+  const land = () => { for (const leg of rig.legs) { leg.u = 1; leg.stepping = false; } };
+  if (teleport || striding) {
     gait.moving = false;
-    gait.path = 0;
-    gait.index = -1;
+    land();
+    gait.swing = 0;
+    gait.split = SPLIT_SEC;
     gait.yaw = actor.root.rotation.y;
+    if (teleport) { gait.foot = 0; for (const leg of rig.legs) leg.drawn = null; }
   }
-  if (moving && (!gait.moving || cut)) {
-    gait.distance = 0;
-    // Staging advances a temporary target before revealing the deep
-    // intercept. Reserve room for the second stride, never change feet
-    // midway through the first when that temporary target is replaced.
-    gait.deep = !!(receiving && actor._stagedApproach && tz > .6 && targetPos.z > 2.6);
-    gait.path = gait.deep ? Math.hypot(2.72*Math.sign(targetPos.x)-pos.x,4.45-pos.z) : remaining + moved;
-    gait.index = -1;
+  // Split step: both shoes hop as the other player starts to hit.
+  const otherSwinging = other?.strokeMotion?.phase === 'swing';
+  if (otherSwinging && !gait.otherSwinging && !swinging && speed < 1.5) {
+    gait.split = 0;
+    gait.moving = false;
+    land();
+    gait.swing = gait.foot = 0;
+  }
+  gait.otherSwinging = otherSwinging;
+  const hopping = gait.split < SPLIT_SEC;
+  const ahead = remaining + moved;   // path still to cover, this frame included
+  // The first running step ends a split step, once the ball is on its way.
+  if (moving && (!gait.moving || cut) && ahead > .30 && (!hopping || (receiving && speed > 1.5))) {
+    gait.split = SPLIT_SEC;
     gait.moving = true;
-    gait.arrived = false;
+    gait.closed = gait.arrived = false;
+    gait.distance = 0;
+    gait.fx = vx/moved;
+    gait.fz = vz/moved;
     gait.side = Math.sign(Math.abs(tx) > .12 ? tx : vx) || 1;
-    gait.steps = Math.max(gait.deep ? 3 : 1, Math.ceil(gait.path/1.55));
-    gait.lead = gait.side;
+    gait.left = Math.ceil(ahead/MAX_STEP);
+    // The shoe on the travel side finishes an approach, the one opposite the
+    // racket. Add a step if that would mean moving the same shoe twice.
+    const first = gait.left%2 ? gait.side : -gait.side;
+    const airborne = rig.legs.filter(leg => leg.u < 1);
+    if (airborne.length) {
+      // A shoe already in the air carries on into the new run.
+      for (const leg of airborne) { leg.from = 0; leg.to = clamp(ahead/gait.left, .40, MAX_STEP); }
+    } else {
+      if (receiving && first === gait.foot) gait.left++;
+      beginStep(rig, gait, gait.foot ? -gait.foot : first, ahead, receiving);
+    }
   }
-  if (moving) {
+  if (moving && gait.moving) {
     gait.fx = vx/moved;
     gait.fz = vz/moved;
     gait.distance += moved;
-    // A staged intercept may be well short of the eventual corner.
-    if (remaining + gait.distance > gait.path+.30) {
-      gait.path = remaining + gait.distance;
-      gait.steps = Math.max(gait.steps, Math.ceil(gait.path/1.55));
+    const last = rig.legs?.find(leg => leg.sign === gait.swing);
+    const next = rig.legs.find(leg => leg !== last);
+    const down = !last || last.u >= 1;
+    const early = !down && next.u >= 1 && next.outrun > OUTRUN
+      && (gait.left > 1 || !receiving);
+    if (!gait.closed && (down || early) && (gait.left > 1 || remaining > .45)) {
+      gait.left = gait.left > 1 ? gait.left-1 : 2;
+      beginStep(rig, gait, down && -gait.foot || next.sign, ahead, receiving, down ? 0 : last.to-gait.distance);
     }
   }
-  const travelling = gait.moving && !swinging;
+  const travelling = gait.moving;
   const enteringWall = receiving && Math.abs(pos.x) > 1.7 && gait.side*pos.x > 0;
   const closing = travelling && receiving && remaining < 1.35 && (!actor._stagedApproach || enteringWall);
   gait.wall = enteringWall && (gait.arrived || closing) ? gait.side : 0;
@@ -339,23 +407,30 @@ function footwork(actor, dt, run, load, ball) {
     actor.root.rotation.set(0,gait.yaw,0);
   }
   const yaw = actor.root.rotation.y, c = Math.cos(yaw), s = Math.sin(yaw);
-  const span = travelling ? Math.max(.40,gait.path/gait.steps) : 1;
-  const progress = travelling ? Math.min(gait.steps,gait.distance/span) : 0;
-  const index = travelling ? Math.min(gait.steps-1,Math.floor(progress)) : -1;
-  if (travelling && index !== gait.index) {
-    gait.index = index;
-    gait.swing = index === 0 ? gait.lead * (gait.steps%2 ? 1 : -1) : -gait.swing;
-    gait.fraction = 0;
-    for (const leg of rig.legs) if (leg.anchor) leg.takeoff.copy(leg.anchor);
+  const final = travelling && gait.left === 1 && !gait.closed;
+  // Each airborne shoe advances with the body, or on its own once it stops.
+  for (const leg of rig.legs) {
+    if (!travelling || !(leg.u < 1)) continue;
+    if (moving && !gait.closed) {
+      if (gait.distance > leg.from) leg.u += (1-leg.u)*clamp(moved/Math.max(.001,leg.to-gait.distance+moved),0,1);
+    } else leg.u = Math.min(1,leg.u + dt*8);
+    if (leg.u > .999) leg.u = 1;
+    if (leg.u === 1) {
+      // The later of two landings is the latest step's.
+      if (leg.sign === gait.swing || rig.legs.find(l => l.sign === gait.swing)?.u < 1) gait.foot = leg.sign;
+    }
+    if (leg.sign === gait.swing) rig.stride = (gait.count+leg.u)*Math.PI;
   }
-  if (travelling) {
-    const lunge = receiving && index === gait.steps-1;
-    const fraction = lunge ? (progress-index-.12)/.88 : (progress-index)/.94;
-    gait.fraction = moving ? Math.max(gait.fraction,clamp(fraction,0,1))
-      : Math.min(1,gait.fraction + dt*8);
-    rig.stride = (index+gait.fraction)*Math.PI;
+  let hop = 0;
+  if (gait.split < SPLIT_SEC) {
+    gait.split += dt;
+    hop = SPLIT_LIFT*Math.max(0,Math.sin(Math.PI*gait.split/SPLIT_SEC));
+    if (gait.split >= SPLIT_SEC) gait.dip = SPLIT_DIP;   // knees give on landing
   }
-  const final = travelling && index === gait.steps-1;
+  gait.dip *= Math.exp(-dt*9);
+  // Sink into a long stance so the back toe can stay where it is.
+  const strain = Math.max(0,...rig.legs.map(leg => leg.u < 1 && travelling ? 0 : leg.need ?? 0));
+  gait.sink += (Math.min(SINK,strain)-gait.sink)*(1-Math.exp(-dt*14));
   for (const leg of rig.legs) {
     const x = leg.sign*(.223-.065*run+.025*load);
     const z = leg.sign*.062;
@@ -366,39 +441,51 @@ function footwork(actor, dt, run, load, ball) {
       leg.heading = yaw;
     }
     leg.end.rotation.x = 0;
-    // Set down a shoe that a finished stroke left in the air.
-    if (!swinging && leg.sign !== gait.swing) leg.anchor.y *= Math.exp(-dt*18);
-    if (travelling && leg.sign === gait.swing) {
-      const u = gait.fraction;
-      const reach = final && receiving ? .39 : final ? 0 : .29;
+    // Set down a shoe that a finished stroke or a split step left in the air.
+    const stepping = travelling && leg.u < 1, was = leg.stepping;
+    leg.stepping = stepping;
+    if (!striding && !stepping) leg.anchor.y *= Math.exp(-dt*18);
+    if (hop) {
+      // Airborne shoes drift to shoulder width.
+      leg.anchor.lerp(leg.home,.22);
+      leg.anchor.y = hop;
+      leg.heading = yaw;
+    }
+    // The landing frame still has to set the shoe down.
+    if (travelling && (stepping || was)) {
+      const u = leg.u ?? 1;
+      const lead = final && leg.sign === gait.swing;
+      const reach = lead && receiving ? .39 : lead || gait.closed ? 0 : .29;
       // Extend into the side wall off the opposite leg; the supporting
       // shoe stays anchored until the next transfer.
       leg.target.copy(leg.home);
-      leg.target.x += reach*(final ? wall : gait.fx);
-      leg.target.z += reach*(final ? -.67 : gait.fz);
+      leg.target.x += reach*(lead ? wall : gait.fx);
+      leg.target.z += reach*(lead ? -.67 : gait.fz);
       leg.target.x = clamp(leg.target.x,-3.06,3.06);
       leg.target.z = clamp(leg.target.z,-4.70,4.70);
-      const lift = Math.sin(Math.PI*u);
+      const lift = Math.max(0,Math.sin(Math.PI*u))**.3;   // off the floor at once
       leg.anchor.lerpVectors(leg.takeoff,leg.target,u*u*(3-2*u));
-      leg.anchor.y = (.078+.095*run)*lift;
+      leg.anchor.y = (.078+.095*run)*lift + Math.max(0,leg.takeoff.y)*(1-u);
       leg.heading = toward(leg.heading,yaw,u);
       leg.end.rotation.x = run*.31*Math.sin(2*Math.PI*u);
     }
-    placeShoe(actor,leg);
+    if (!striding) placeShoe(actor,leg);
   }
-  if (travelling && final && receiving && gait.distance > .28 && gait.fraction > .52) {
-    gait.arrived = true;
-  }
-  if (travelling && !moving && gait.fraction >= 1) {
-    const trail = rig.legs.find(leg => leg.sign !== gait.swing);
+  const lead = rig.legs.find(leg => leg.sign === gait.swing);
+  const landed = rig.legs.every(leg => !(leg.u < 1));
+  if (travelling && final && receiving && gait.distance > .28 && lead?.u > .52) gait.arrived = true;
+  if (landed) {
+    const ended = travelling && (!moving || gait.closed);
+    const trail = rig.legs.find(leg => leg.sign !== gait.foot);
     const behind = Math.hypot(trail.anchor.x-trail.home.x, trail.anchor.z-trail.home.z);
-    // A clean stop can leave the back shoe behind: add one closing step to
-    // bring it under the hips. A receiver keeps the stance as it landed.
-    if (!receiving && behind > .12) {
-      gait.steps = index+2;
-      gait.path = gait.steps*span;
-      gait.distance = (index+1)*span;
-    } else gait.moving = false;
+    // A clean stop, or a slow drift, can leave the back shoe behind: one
+    // closing step brings it under the hips. A receiver keeps its stance.
+    const stranded = !moving && !striding && !hop && trail.outrun > 0;
+    if (!receiving && ((ended && !gait.closed && behind > .12) || stranded)) {
+      gait.moving = gait.closed = true;
+      gait.left = 1;
+      beginStep(rig, gait, trail.sign, behind, false);
+    } else if (ended) gait.moving = false;
   }
   if (!receiving && !swinging) gait.arrived = false;
   if (swinging) gait.yaw = motion.yawRad;
@@ -425,25 +512,29 @@ export function finishPose(actor) {
   }
   keepInside(actor);
   for (const leg of rig.legs) {
-    // Dedicated stroke choreography owns both steps during contact/recovery.
-    if (leg.anchor && phase !== 'swing' && phase !== 'recover') placeShoe(actor,leg);
+    // Stroke choreography owns the shoes until its lead step has landed.
+    if (leg.anchor && !(phase === 'swing' && !actor.strokeMotion.feetDown)) placeShoe(actor,leg);
     const foot = leg.end.position;
     const x = hip.position.x + .099*leg.sign;
     const z = hip.position.z;
     const distance = Math.hypot(foot.x-x, foot.z-z);
-    // Stop a stranded foot stretching the trailing knee during hard cuts.
+    // Stop a stranded foot stretching the trailing knee during hard cuts. It
+    // stays down, heel up, and drags until it takes its own step.
     const limit = Math.sqrt(Math.max(.08,.86**2 - (hip.position.y-foot.y)**2));
-    if (distance > limit) {
-      // Between steps an overstretched shoe leaves the floor, heel up. Into
-      // contact the back toe stays down and drags, as in a real lunge.
-      const trail = distance-limit;
-      const stroke = actor.strokeMotion;
-      const lunging = stroke?.phase === 'swing' && stroke.progress < .4;
-      foot.y += Math.min(lunging ? .02 : .24,trail*.7);
+    // How far the hips would have to drop to reach the shoe where it is.
+    leg.need = distance > limit ? hip.position.y+(rig.gait?.sink ?? 0)-foot.y - Math.sqrt(Math.max(0,.86**2-distance**2)) : 0;
+    const trail = Math.max(0,distance-limit);
+    leg.outrun = distance-limit;
+    if (trail) {
+      foot.y = Math.max(foot.y, .082 + Math.min(leg.stepping ? .24 : .02, trail*.7));
       leg.end.rotation.x += Math.min(.9,trail*1.8);
       foot.x = x + (foot.x-x)*limit/distance;
       foot.z = z + (foot.z-z)*limit/distance;
     }
+    // Where the shoe is drawn, in court terms: the next step starts there.
+    const yaw = actor.root.rotation.y, c = Math.cos(yaw), s = Math.sin(yaw);
+    (leg.drawn ??= new T.Vector3()).set(
+      actor.pos.x + c*foot.x + s*foot.z, foot.y-.082, actor.pos.z - s*foot.x + c*foot.z);
   }
   for (const part of rig.limbs) {
     if (part.arm && part !== striking && actor.freeHandPose) {
@@ -467,7 +558,7 @@ export class AthleteMotion {
     actor.rig.expression=name;
     actor.rig.expressionTime=duration;
   }
-  animate(actor,dt,{elapsedTime:t,ball}) {
+  animate(actor,dt,{elapsedTime:t,ball,player,opponent}) {
     actor.root.position.copy(actor.pos);
     const rig=actor.rig;
     if(!rig)return;
@@ -486,7 +577,7 @@ export class AthleteMotion {
     const low=1-T.MathUtils.smoothstep(direction.y,.23,1.26);
     const reach=committed ? 1 : actor.strokeMotion?.prepareWeight || 0;
     const load=rig.load=T.MathUtils.lerp(rig.load || 0, reach*(.38+.62*low),blend);
-    footwork(actor,dt,run,load,ball);
+    footwork(actor,dt,run,load,ball,actor===player ? opponent : player);
     direction.copy(ball.pos);
     actor.root.worldToLocal(direction);
     const lane=T.MathUtils.clamp(direction.x,-1,1);
@@ -496,7 +587,7 @@ export class AthleteMotion {
     const drive=run*Math.sin(rig.stride);
     const bounce=.024*run*Math.cos(2*rig.stride)+.005*Math.sin(t*3.2);
     const hip=rig.hipPivot;
-    hip.position.set(-.032*drive+.074*lane*load,.847+bounce-.038*run-.097*load-.06*brake+.046*reaction,
+    hip.position.set(-.032*drive+.074*lane*load,.847+bounce-.038*run-.097*load-.06*brake+.046*reaction-rig.gait.dip-rig.gait.sink,
       -.043+.046*forward+.065*load);
     hip.rotation.set(.21+.11*forward+.23*load-.18*reaction,
       .14*drive+.13*lane*load,-.115*lateral-.14*lane*load+.032*drive);
